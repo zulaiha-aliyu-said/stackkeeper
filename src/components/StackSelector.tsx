@@ -22,6 +22,7 @@ import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { Badge } from '@/components/ui/badge';
 import { Layers, Plus, Lock } from 'lucide-react';
+import { Link } from 'react-router-dom';
 import { toast } from 'sonner';
 
 interface StackSelectorProps {
@@ -63,14 +64,17 @@ export function StackSelector({ showLabel = true }: StackSelectorProps) {
 
   if (!hasMultipleStacks) {
     return (
-      <div className="flex items-center gap-2 text-sm text-muted-foreground">
+      <Link
+        to="/stacks"
+        className="flex items-center gap-2 text-sm text-muted-foreground hover:text-foreground transition-colors rounded-lg border border-border px-3 py-2"
+      >
         <Layers className="h-4 w-4" />
         <span>{activeStack?.name || 'My Stack'}</span>
         <Badge variant="outline" className="text-xs gap-1">
           <Lock className="h-3 w-3" />
           Agency
         </Badge>
-      </div>
+      </Link>
     );
   }
 

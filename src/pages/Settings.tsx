@@ -34,7 +34,7 @@ import {
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { useState, useEffect } from 'react';
-import { useSearchParams } from 'react-router-dom';
+import { useSearchParams, Link } from 'react-router-dom';
 
 export default function Settings() {
   const {
@@ -525,6 +525,12 @@ export default function Settings() {
                   {hasMultipleStacks && (
                     <StackSelector showLabel={false} />
                   )}
+                  <Button asChild variant="outline" size="sm" className="gap-2">
+                    <Link to="/stacks">
+                      <Layers className="h-4 w-4" />
+                      Open Stacks grid
+                    </Link>
+                  </Button>
                 </div>
               </CardHeader>
               <CardContent>

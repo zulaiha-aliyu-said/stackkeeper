@@ -9,11 +9,14 @@ import { EmailImportModal } from '@/components/EmailImportModal';
 import { CompareToolsModal } from '@/components/CompareToolsModal';
 import { BulkImportModal } from '@/components/BulkImportModal';
 import { useTools } from '@/hooks/useTools';
+import { StackSelector } from '@/components/StackSelector';
+import { useStacks } from '@/hooks/useStacks';
 import { Tool, CATEGORIES, Category, SortOption, SORT_OPTIONS } from '@/types/tool';
 import { toast } from 'sonner';
 
 export default function Library() {
   const { tools, isLoading, addTool, updateTool, deleteTool, markAsUsed, logTimerUsage, sortTools, exportToCSV, getDuplicates, getAllTags } = useTools();
+  const { activeStack } = useStacks();
   
   const [searchQuery, setSearchQuery] = useState('');
   const [categoryFilter, setCategoryFilter] = useState<Category | 'All'>('All');
@@ -66,12 +69,17 @@ export default function Library() {
     <Layout>
       <div className="space-y-8">
         {/* Header */}
-        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-          <div>
-            <h1 className="text-3xl font-bold text-foreground">Tool Library</h1>
-            <p className="text-muted-foreground mt-1">{tools.length} tools in your vault</p>
+        <div className="flex flex-col gap-4">
+          <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-4">
+            <div>
+              <h1 className="text-3xl font-bold text-foreground">Tool Library</h1>
+              <p className="text-muted-foreground mt-1">
+                {tools.length} tools in {activeStack?.name || 'your stack'}
+              </p>
+            </div>
+            <StackSelector showLabel={false} />
           </div>
-          <div className="flex flex-wrap gap-2">
+          <div className="flex flex-wrap gap-2 justify-end">
             {isCompareMode ? (
               <>
                 <button

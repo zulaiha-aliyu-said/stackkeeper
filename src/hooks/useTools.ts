@@ -2,16 +2,19 @@
  import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
  import { Tool, SortOption, Category, UsageEntry, getPlatformLabel } from '@/types/tool';
  import { calculateROI } from '@/lib/roi';
+ import { toolBelongsToStack } from '@/lib/stacks';
  import { useAuth } from '@/contexts/AuthContext';
+ import { useStacks } from '@/hooks/useStacks';
  import { toast } from 'sonner';
  import { supabase } from '@/integrations/supabase/client';
  import type { Database } from '@/integrations/supabase/database.types';
 
 export function useTools() {
    const { user, session, isReady } = useAuth();
+  const { activeStackId, stacks } = useStacks();
   const queryClient = useQueryClient();
 
-  const { data: tools = [], isLoading } = useQuery({
+  const { data: allTools = [], isLoading } = useQuery({
     queryKey: ['tools', user?.id],
     queryFn: async () => {
       if (!user) return [];
@@ -29,11 +32,19 @@ export function useTools() {
      enabled: isReady && !!user && !!session,
   });
 
+  const tools = useMemo(
+    () =>
+      allTools.filter((tool) =>
+        toolBelongsToStack(tool.stackId, activeStackId, stacks)
+      ),
+    [allTools, activeStackId, stacks]
+  );
+
   const addToolMutation = useMutation({
     mutationFn: async (newTool: any) => {
        if (!user) throw new Error('Not authenticated');
  
-       const dbTool = {
+       const dbTool: Record<string, unknown> = {
          user_id: user.id,
          name: newTool.name,
          category: newTool.category,
@@ -50,6 +61,10 @@ export function useTools() {
          usage_goal_period: newTool.usageGoalPeriod || null,
          annual_value: newTool.annualValue || null,
        };
+
+       if (activeStackId && activeStackId !== 'default') {
+         dbTool.stack_id = activeStackId;
+       }
  
        const { data, error } = await supabase
          .from('tools')
@@ -182,6 +197,7 @@ export function useTools() {
         usage_history: (tool.usageHistory || null) as any,
         current_streak: tool.currentStreak || 0,
         longest_streak: tool.longestStreak || 0,
+        ...(activeStackId && activeStackId !== 'default' ? { stack_id: activeStackId } : {}),
       }));
 
       const { error } = await supabase
@@ -412,6 +428,8 @@ export function useTools() {
 
   return {
     tools,
+    allTools,
+    activeStackId,
     isLoading,
     addTool,
     updateTool,
@@ -443,6 +461,7 @@ export function useTools() {
  function transformToolFromDb(dbTool: any): Tool {
    return {
      id: dbTool.id,
+     stackId: dbTool.stack_id || null,
      name: dbTool.name,
      category: dbTool.category,
      platform: dbTool.platform,

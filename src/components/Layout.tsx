@@ -1,6 +1,6 @@
 import { ReactNode, useState, useCallback, useMemo } from 'react';
 import { Link, useLocation } from 'react-router-dom';
-import { LayoutDashboard, Library, BarChart3, Vault, Command, Chrome, Clock, Network, Swords, Settings, CreditCard, LogOut, Menu, X, Mail, Map, VenetianMask } from 'lucide-react';
+import { LayoutDashboard, Library, BarChart3, Vault, Command, Chrome, Clock, Network, Swords, Settings, CreditCard, LogOut, Menu, X, Mail, Map, VenetianMask, Layers } from 'lucide-react';
 import { ThemeToggle } from '@/components/ThemeToggle';
 import { CommandPalette } from '@/components/CommandPalette';
 import { KeyboardShortcutsModal } from '@/components/KeyboardShortcutsModal';
@@ -67,6 +67,7 @@ export function Layout({ children }: LayoutProps) {
   const allNavLinks = [
     { path: '/dashboard', label: 'Dashboard', icon: LayoutDashboard, mode: 'all' as const },
     { path: '/library', label: 'Tool Library', icon: Library, mode: 'all' as const },
+    { path: '/stacks', label: 'Stacks', icon: Layers, mode: 'all' as const },
     { path: '/analytics', label: 'Analytics', icon: BarChart3, mode: 'power' as const },
     { path: '/insights', label: 'Insights', icon: Clock, mode: 'power' as const },
     { path: '/network', label: 'Network', icon: Network, mode: 'power' as const },

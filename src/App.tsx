@@ -17,6 +17,7 @@ import Profile from "./pages/Profile";
 import BattleChallenge from "./pages/BattleChallenge";
 import Settings from "./pages/Settings";
 import Admin from "./pages/Admin";
+import Stacks from "./pages/Stacks";
 import NotFound from "./pages/NotFound";
 import Contact from "./pages/Contact";
 import Roadmap from "./pages/Roadmap";
@@ -78,6 +79,7 @@ const App = () => (
 
             <Route path="/dashboard" element={<ProtectedRoute><Dashboard /></ProtectedRoute>} />
             <Route path="/library" element={<ProtectedRoute><Library /></ProtectedRoute>} />
+            <Route path="/stacks" element={<ProtectedRoute><Stacks /></ProtectedRoute>} />
             <Route path="/analytics" element={<ProtectedRoute><Analytics /></ProtectedRoute>} />
             <Route path="/insights" element={<ProtectedRoute><Insights /></ProtectedRoute>} />
             <Route path="/network" element={<ProtectedRoute><Network /></ProtectedRoute>} />

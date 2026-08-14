@@ -9,6 +9,7 @@ export type UsageGoalPeriod = 'weekly' | 'monthly';
 
 export interface Tool {
   id: string;
+  stackId?: string | null;
   name: string;
   category: Category;
   platform: Platform;
