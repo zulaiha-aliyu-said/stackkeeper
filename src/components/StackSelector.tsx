@@ -1,6 +1,5 @@
 import { useState } from 'react';
 import { useStacks } from '@/hooks/useStacks';
-import { useTier } from '@/hooks/useTier';
 import {
   Select,
   SelectContent,
@@ -31,7 +30,7 @@ interface StackSelectorProps {
 
 export function StackSelector({ showLabel = true }: StackSelectorProps) {
   const { 
-    stacks, 
+    activeStacks,
     activeStack, 
     switchStack, 
     createStack, 
@@ -39,7 +38,6 @@ export function StackSelector({ showLabel = true }: StackSelectorProps) {
     remainingStacks,
     hasMultipleStacks 
   } = useStacks();
-  const { tier } = useTier();
   const [isCreateModalOpen, setIsCreateModalOpen] = useState(false);
   const [newStackName, setNewStackName] = useState('');
   const [newStackDescription, setNewStackDescription] = useState('');
@@ -92,7 +90,7 @@ export function StackSelector({ showLabel = true }: StackSelectorProps) {
             <SelectValue placeholder="Select stack" />
           </SelectTrigger>
           <SelectContent>
-            {stacks.map((stack) => (
+            {activeStacks.map((stack) => (
               <SelectItem key={stack.id} value={stack.id}>
                 <div className="flex items-center gap-2">
                   <span>{stack.name}</span>

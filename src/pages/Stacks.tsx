@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
 import { Layout } from '@/components/Layout';
 import { StackCard } from '@/components/StackCard';
@@ -20,20 +20,27 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
-import { Layers, Plus, Loader2, Crown, Lock } from 'lucide-react';
+import { Layers, Plus, Loader2, Crown, Lock, Search, Archive } from 'lucide-react';
 import { toast } from 'sonner';
 
 export default function Stacks() {
   const navigate = useNavigate();
   const {
     stacks,
+    activeStacks,
+    archivedStacks,
     activeStackId,
     switchStack,
     createStack,
+    cloneStack,
+    archiveStack,
+    restoreStack,
     canAddStack,
     remainingStacks,
+    maxStacks,
     hasMultipleStacks,
     isLoading: stacksLoading,
+    isCloning,
   } = useStacks();
   const { allTools, isLoading: toolsLoading } = useTools();
   const { isAgency } = useTier();
@@ -41,8 +48,30 @@ export default function Stacks() {
   const [isCreateOpen, setIsCreateOpen] = useState(false);
   const [newName, setNewName] = useState('');
   const [newDescription, setNewDescription] = useState('');
+  const [searchQuery, setSearchQuery] = useState('');
+  const [showArchived, setShowArchived] = useState(false);
 
   const isLoading = stacksLoading || toolsLoading;
+
+  const filteredActive = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    if (!q) return activeStacks;
+    return activeStacks.filter(
+      (s) =>
+        s.name.toLowerCase().includes(q) ||
+        (s.description || '').toLowerCase().includes(q)
+    );
+  }, [activeStacks, searchQuery]);
+
+  const filteredArchived = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    if (!q) return archivedStacks;
+    return archivedStacks.filter(
+      (s) =>
+        s.name.toLowerCase().includes(q) ||
+        (s.description || '').toLowerCase().includes(q)
+    );
+  }, [archivedStacks, searchQuery]);
 
   const handleOpenStack = (stackId: string, stackName: string) => {
     switchStack(stackId);
@@ -63,6 +92,21 @@ export default function Stacks() {
     } else {
       toast.error(result.error || 'Failed to create stack');
     }
+  };
+
+  const handleClone = (id: string) => {
+    const result = cloneStack(id);
+    if (!result.success) toast.error(result.error || 'Failed to clone stack');
+  };
+
+  const handleArchive = (id: string) => {
+    const result = archiveStack(id);
+    if (!result.success) toast.error(result.error || 'Failed to archive stack');
+  };
+
+  const handleRestore = (id: string) => {
+    const result = restoreStack(id);
+    if (!result.success) toast.error(result.error || 'Failed to restore stack');
   };
 
   if (isLoading) {
@@ -86,13 +130,18 @@ export default function Stacks() {
             </h1>
             <p className="text-muted-foreground mt-1">
               Your workspaces — jump into any stack to manage its tools
+              {hasMultipleStacks && (
+                <span className="ml-1">
+                  · {activeStacks.length}/{maxStacks} active
+                </span>
+              )}
             </p>
           </div>
           {canAddStack && hasMultipleStacks ? (
             <Button onClick={() => setIsCreateOpen(true)} className="gap-2">
               <Plus className="h-4 w-4" />
               New stack
-              {remainingStacks < 5 && (
+              {remainingStacks <= 10 && (
                 <Badge variant="secondary" className="ml-1">
                   {remainingStacks} left
                 </Badge>
@@ -105,6 +154,10 @@ export default function Stacks() {
                 Upgrade for more stacks
               </Link>
             </Button>
+          ) : !canAddStack ? (
+            <Badge variant="secondary" className="text-sm px-3 py-1.5">
+              Stack limit reached ({maxStacks})
+            </Badge>
           ) : null}
         </div>
 
@@ -117,7 +170,7 @@ export default function Stacks() {
               </CardTitle>
               <CardDescription>
                 Create separate workspaces for clients, projects, or side ventures. Upgrade to Agency
-                for up to 5 stacks.
+                for up to {maxStacks} stacks.
               </CardDescription>
             </CardHeader>
             <CardContent>
@@ -128,7 +181,33 @@ export default function Stacks() {
           </Card>
         )}
 
-        {stacks.length === 0 ? (
+        {hasMultipleStacks && (
+          <div className="flex flex-col sm:flex-row gap-3">
+            <div className="relative flex-1">
+              <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+              <Input
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                placeholder="Search stacks by name or description..."
+                className="pl-10"
+                aria-label="Search stacks"
+              />
+            </div>
+            {archivedStacks.length > 0 && (
+              <Button
+                type="button"
+                variant={showArchived ? 'secondary' : 'outline'}
+                className="gap-2"
+                onClick={() => setShowArchived((v) => !v)}
+              >
+                <Archive className="h-4 w-4" />
+                Archived ({archivedStacks.length})
+              </Button>
+            )}
+          </div>
+        )}
+
+        {activeStacks.length === 0 && !showArchived ? (
           <EmptyState
             title="No stacks yet"
             description="Create your first stack to organize tools by project or client."
@@ -139,31 +218,73 @@ export default function Stacks() {
             }
           />
         ) : (
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-            {stacks.map((stack, index) => (
-              <div key={stack.id} style={{ animationDelay: `${index * 50}ms` }}>
-                <StackCard
-                  stack={stack}
-                  allStacks={stacks}
-                  tools={allTools}
-                  isActive={stack.id === activeStackId}
-                  onOpen={() => handleOpenStack(stack.id, stack.name)}
-                />
-              </div>
-            ))}
-
-            {canAddStack && hasMultipleStacks && (
-              <button
-                type="button"
-                onClick={() => setIsCreateOpen(true)}
-                className="flex min-h-[280px] flex-col items-center justify-center rounded-xl border border-dashed border-border bg-card/50 p-6 text-muted-foreground transition-colors hover:border-primary/50 hover:bg-primary/5 hover:text-foreground"
-              >
-                <div className="mb-3 flex h-12 w-12 items-center justify-center rounded-full bg-secondary">
-                  <Plus className="h-6 w-6" />
+          <div className="space-y-8">
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+              {filteredActive.map((stack, index) => (
+                <div key={stack.id} style={{ animationDelay: `${index * 50}ms` }}>
+                  <StackCard
+                    stack={stack}
+                    allStacks={stacks}
+                    tools={allTools}
+                    isActive={stack.id === activeStackId}
+                    onOpen={() => handleOpenStack(stack.id, stack.name)}
+                    onClone={hasMultipleStacks ? () => handleClone(stack.id) : undefined}
+                    onArchive={
+                      hasMultipleStacks && !stack.isDefault
+                        ? () => handleArchive(stack.id)
+                        : undefined
+                    }
+                    canClone={canAddStack && !isCloning}
+                  />
                 </div>
-                <span className="font-medium">Create new stack</span>
-                <span className="text-sm mt-1">{remainingStacks} remaining</span>
-              </button>
+              ))}
+
+              {canAddStack && hasMultipleStacks && !searchQuery && (
+                <button
+                  type="button"
+                  onClick={() => setIsCreateOpen(true)}
+                  className="flex min-h-[280px] flex-col items-center justify-center rounded-xl border border-dashed border-border bg-card/50 p-6 text-muted-foreground transition-colors hover:border-primary/50 hover:bg-primary/5 hover:text-foreground"
+                >
+                  <div className="mb-3 flex h-12 w-12 items-center justify-center rounded-full bg-secondary">
+                    <Plus className="h-6 w-6" />
+                  </div>
+                  <span className="font-medium">Create new stack</span>
+                  <span className="text-sm mt-1">{remainingStacks} remaining</span>
+                </button>
+              )}
+            </div>
+
+            {searchQuery && filteredActive.length === 0 && (
+              <p className="text-sm text-muted-foreground text-center py-8">
+                No active stacks match “{searchQuery}”.
+              </p>
+            )}
+
+            {showArchived && (
+              <div className="space-y-4">
+                <h2 className="text-lg font-semibold text-foreground flex items-center gap-2">
+                  <Archive className="h-5 w-5 text-muted-foreground" />
+                  Archived stacks
+                </h2>
+                {filteredArchived.length === 0 ? (
+                  <p className="text-sm text-muted-foreground">No archived stacks.</p>
+                ) : (
+                  <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+                    {filteredArchived.map((stack) => (
+                      <StackCard
+                        key={stack.id}
+                        stack={stack}
+                        allStacks={stacks}
+                        tools={allTools}
+                        isActive={false}
+                        onOpen={() => {}}
+                        onRestore={() => handleRestore(stack.id)}
+                        canClone={false}
+                      />
+                    ))}
+                  </div>
+                )}
+              </div>
             )}
           </div>
         )}

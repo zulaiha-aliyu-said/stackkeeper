@@ -187,7 +187,7 @@ serve(async (req) => {
 - Analytics [/analytics] — spend, categories, Stack Score, platforms
 - Insights [/insights] — Time Machine, what-if calculator
 - Network [/network] — tool relationship graph
-- Stacks [/stacks] — workspaces (Agency: up to 5)
+- Stacks [/stacks] — workspaces (Agency: up to 100)
 - Settings [/settings] — billing, redeem codes, team, branding
 
 ### Common tasks

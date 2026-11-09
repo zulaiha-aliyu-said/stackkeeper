@@ -27,6 +27,7 @@ export interface Stack {
   description: string;
   createdAt: string;
   isDefault: boolean;
+  archived?: boolean;
 }
 
 export interface Workspace {
@@ -117,7 +118,7 @@ export const TIER_LIMITS: Record<UserTier, {
   },
   agency: {
     maxTools: Infinity,
-    maxStacks: 5,
+    maxStacks: 100,
     maxTeamMembers: 3,
     hasAdvancedAnalytics: true,
     hasTeamFeatures: true,

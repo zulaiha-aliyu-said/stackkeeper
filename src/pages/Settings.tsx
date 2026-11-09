@@ -101,7 +101,7 @@ export default function Settings() {
       value: 'agency' as const,
       price: '$149',
       description: 'For agencies & power users',
-      features: ['Everything in Pro', 'Up to 5 stacks', '3 team members', 'Custom branding', 'Stack Battles'],
+      features: ['Everything in Pro', 'Up to 100 stacks', '3 team members', 'Custom branding', 'Stack Battles'],
     },
   ];
 
