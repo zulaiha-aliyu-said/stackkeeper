@@ -1,6 +1,6 @@
 import { useState } from 'react';
-import { X, Copy, Check, Edit2, Trash2, Zap, Eye, EyeOff, Calendar, DollarSign, Tag, ExternalLink, Globe } from 'lucide-react';
-import { Tool, getPlatformLabel } from '@/types/tool';
+import { X, Copy, Check, Edit2, Trash2, Zap, Eye, EyeOff, Calendar, DollarSign, Tag, ExternalLink, Globe, FileKey } from 'lucide-react';
+import { Tool, getPlatformLabel, normalizeProductUrl } from '@/types/tool';
 import { format, differenceInDays, addDays } from 'date-fns';
 import { toast } from 'sonner';
 import { ROISection } from './ROISection';
@@ -63,6 +63,12 @@ export function ToolDetailModal({
           <div className="flex flex-wrap gap-2">
             <span className="badge-category">{tool.category}</span>
             <span className="badge-platform">{getPlatformLabel(tool.platform)}</span>
+            {tool.license && (
+              <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-medium bg-secondary text-foreground">
+                <FileKey className="h-3 w-3" />
+                {tool.license}
+              </span>
+            )}
             <span className={tool.lastUsed ? 'badge-used' : 'badge-unused'}>
               {tool.timesUsed > 0 ? `Used ${tool.timesUsed}x` : 'Never used'}
             </span>
@@ -134,32 +140,48 @@ export function ToolDetailModal({
             )}
           </div>
 
-          {/* Tool URL */}
+          {/* Product URL */}
           {tool.toolUrl && (
-            <div className="flex items-center gap-3 p-3 bg-secondary rounded-lg">
-              <Globe className="h-5 w-5 text-primary" />
-              <div className="flex-1 min-w-0">
-                <p className="text-xs text-muted-foreground">Tool URL (tracked by extension)</p>
-                <p className="font-mono text-sm text-foreground truncate">{tool.toolUrl}</p>
+            <div className="flex flex-col sm:flex-row sm:items-center gap-3 p-3 bg-secondary rounded-lg">
+              <div className="flex items-center gap-3 flex-1 min-w-0">
+                <Globe className="h-5 w-5 text-primary shrink-0" />
+                <div className="flex-1 min-w-0">
+                  <p className="text-xs text-muted-foreground">Product URL</p>
+                  <p className="font-mono text-sm text-foreground truncate">{tool.toolUrl}</p>
+                </div>
               </div>
-              <a
-                href={tool.toolUrl}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="p-2 rounded-lg hover:bg-background transition-colors"
-              >
-                <ExternalLink className="h-4 w-4 text-muted-foreground" />
-              </a>
-              <button
-                onClick={() => copyToClipboard(tool.toolUrl!, 'URL')}
-                className="p-2 rounded-lg hover:bg-background transition-colors"
-              >
-                {copiedField === 'URL' ? (
-                  <Check className="h-4 w-4 text-success" />
-                ) : (
-                  <Copy className="h-4 w-4 text-muted-foreground" />
-                )}
-              </button>
+              <div className="flex items-center gap-2">
+                <a
+                  href={normalizeProductUrl(tool.toolUrl) || tool.toolUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="btn-secondary text-sm px-3 py-2 inline-flex items-center gap-2"
+                >
+                  <ExternalLink className="h-4 w-4" />
+                  Visit Product
+                </a>
+                <button
+                  onClick={() => copyToClipboard(tool.toolUrl!, 'URL')}
+                  className="p-2 rounded-lg hover:bg-background transition-colors"
+                  aria-label="Copy product URL"
+                >
+                  {copiedField === 'URL' ? (
+                    <Check className="h-4 w-4 text-success" />
+                  ) : (
+                    <Copy className="h-4 w-4 text-muted-foreground" />
+                  )}
+                </button>
+              </div>
+            </div>
+          )}
+
+          {tool.license && (
+            <div className="flex items-center gap-3 p-3 bg-secondary rounded-lg">
+              <FileKey className="h-5 w-5 text-primary" />
+              <div>
+                <p className="text-xs text-muted-foreground">License</p>
+                <p className="font-medium text-foreground">{tool.license}</p>
+              </div>
             </div>
           )}
 
@@ -261,6 +283,17 @@ export function ToolDetailModal({
 
           {/* Actions */}
           <div className="flex flex-wrap gap-3 pt-4 border-t border-border">
+            {tool.toolUrl && (
+              <a
+                href={normalizeProductUrl(tool.toolUrl) || tool.toolUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="btn-secondary flex items-center gap-2"
+              >
+                <ExternalLink className="h-4 w-4" />
+                Visit Product
+              </a>
+            )}
             <button
               onClick={() => onMarkAsUsed(tool.id)}
               className="btn-primary flex items-center gap-2"

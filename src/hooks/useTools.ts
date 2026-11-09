@@ -9,6 +9,32 @@
  import { supabase } from '@/integrations/supabase/client';
  import type { Database } from '@/integrations/supabase/database.types';
 
+function licenseStorageKey(userId: string) {
+  return `stackvault_tool_licenses_${userId}`;
+}
+
+function loadLicenseMap(userId: string): Record<string, string> {
+  try {
+    const raw = localStorage.getItem(licenseStorageKey(userId));
+    if (!raw) return {};
+    const parsed = JSON.parse(raw);
+    return parsed && typeof parsed === 'object' ? parsed : {};
+  } catch {
+    return {};
+  }
+}
+
+function saveLicenseMap(userId: string, map: Record<string, string>) {
+  localStorage.setItem(licenseStorageKey(userId), JSON.stringify(map));
+}
+
+function setLocalLicense(userId: string, toolId: string, license?: string | null) {
+  const map = loadLicenseMap(userId);
+  if (license) map[toolId] = license;
+  else delete map[toolId];
+  saveLicenseMap(userId, map);
+}
+
 export function useTools() {
    const { user, session, isReady } = useAuth();
   const { activeStackId, stacks } = useStacks();
@@ -26,8 +52,15 @@ export function useTools() {
          .order('added_date', { ascending: false });
  
        if (error) throw error;
- 
-       return (data || []).map(transformToolFromDb);
+
+       const licenseMap = loadLicenseMap(user.id);
+       return (data || []).map((row) => {
+         const tool = transformToolFromDb(row);
+         if (!tool.license && licenseMap[tool.id]) {
+           tool.license = licenseMap[tool.id];
+         }
+         return tool;
+       });
     },
      enabled: isReady && !!user && !!session,
   });
@@ -57,6 +90,7 @@ export function useTools() {
          notes: newTool.notes || null,
          tags: newTool.tags || null,
          tool_url: newTool.toolUrl || null,
+         license: newTool.license || null,
          usage_goal: newTool.usageGoal || null,
          usage_goal_period: newTool.usageGoalPeriod || null,
          annual_value: newTool.annualValue || null,
@@ -66,14 +100,27 @@ export function useTools() {
          dbTool.stack_id = activeStackId;
        }
  
-       const { data, error } = await supabase
+       let { data, error } = await supabase
          .from('tools')
          .insert(dbTool)
          .select()
          .single();
+
+       // Backward compatible if license column not migrated yet
+       if (error && /license/i.test(error.message || '')) {
+         delete dbTool.license;
+         const retry = await supabase.from('tools').insert(dbTool).select().single();
+         data = retry.data;
+         error = retry.error;
+       }
  
        if (error) throw error;
-       return transformToolFromDb(data);
+       const tool = transformToolFromDb(data);
+       if (newTool.license) {
+         setLocalLicense(user.id, tool.id, newTool.license);
+         tool.license = newTool.license;
+       }
+       return tool;
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['tools'] });
@@ -100,6 +147,7 @@ export function useTools() {
        if (updates.timesUsed !== undefined) dbUpdates.times_used = updates.timesUsed;
        if (updates.tags !== undefined) dbUpdates.tags = updates.tags;
        if (updates.toolUrl !== undefined) dbUpdates.tool_url = updates.toolUrl;
+       if (updates.license !== undefined) dbUpdates.license = updates.license || null;
        if (updates.usageHistory !== undefined) dbUpdates.usage_history = updates.usageHistory;
        if (updates.currentStreak !== undefined) dbUpdates.current_streak = updates.currentStreak;
        if (updates.longestStreak !== undefined) dbUpdates.longest_streak = updates.longestStreak;
@@ -108,15 +156,27 @@ export function useTools() {
        if (updates.annualValue !== undefined) dbUpdates.annual_value = updates.annualValue;
        dbUpdates.updated_at = new Date().toISOString();
  
-       const { data, error } = await supabase
+       let { data, error } = await supabase
          .from('tools')
          .update(dbUpdates)
          .eq('id', id)
          .select()
          .single();
+
+       if (error && updates.license !== undefined && /license/i.test(error.message || '')) {
+         delete dbUpdates.license;
+         const retry = await supabase.from('tools').update(dbUpdates).eq('id', id).select().single();
+         data = retry.data;
+         error = retry.error;
+       }
  
        if (error) throw error;
-       return transformToolFromDb(data);
+       const tool = transformToolFromDb(data);
+       if (updates.license !== undefined && user) {
+         setLocalLicense(user.id, id, updates.license || null);
+         tool.license = updates.license || undefined;
+       }
+       return tool;
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['tools'] });
@@ -189,6 +249,7 @@ export function useTools() {
         notes: tool.notes || null,
         tags: tool.tags || null,
         tool_url: tool.toolUrl || null,
+        license: tool.license || null,
         usage_goal: tool.usageGoal || null,
         usage_goal_period: tool.usageGoalPeriod || null,
         annual_value: tool.annualValue || null,
@@ -323,8 +384,8 @@ export function useTools() {
   const exportToCSV = () => {
     const headers = [
       'Name', 'Category', 'Platform', 'Price', 'Purchase Date',
-      'Login', 'Redemption Code', 'Notes', 'Times Used', 'Last Used',
-      'Tags', 'Cost Per Use', 'ROI Status'
+      'License', 'Product URL', 'Login', 'Redemption Code', 'Notes',
+      'Times Used', 'Last Used', 'Tags', 'Cost Per Use', 'ROI Status'
     ];
 
     const csvRows = [
@@ -333,10 +394,12 @@ export function useTools() {
         const roi = calculateROI(tool);
         return [
           `"${tool.name.replace(/"/g, '""')}"`,
-          tool.category,
+          `"${(tool.category || '').replace(/"/g, '""')}"`,
           getPlatformLabel(tool.platform),
           tool.price,
           tool.purchaseDate ? tool.purchaseDate.split('T')[0] : '',
+          `"${(tool.license || '').replace(/"/g, '""')}"`,
+          `"${(tool.toolUrl || '').replace(/"/g, '""')}"`,
           `"${(tool.login || '').replace(/"/g, '""')}"`,
           `"${(tool.redemptionCode || '').replace(/"/g, '""')}"`,
           `"${(tool.notes || '').replace(/"/g, '""')}"`,
@@ -476,6 +539,7 @@ export function useTools() {
      timesUsed: dbTool.times_used || 0,
      tags: dbTool.tags || undefined,
      toolUrl: dbTool.tool_url || undefined,
+     license: dbTool.license || undefined,
      usageHistory: dbTool.usage_history || undefined,
      currentStreak: dbTool.current_streak || 0,
      longestStreak: dbTool.longest_streak || 0,

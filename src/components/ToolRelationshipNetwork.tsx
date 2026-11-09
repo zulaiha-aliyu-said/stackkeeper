@@ -18,7 +18,7 @@ interface ToolNode {
 }
 
 // Define natural tool relationships based on categories and common workflows
-const WORKFLOW_CONNECTIONS: Record<Category, Category[]> = {
+const WORKFLOW_CONNECTIONS: Partial<Record<string, Category[]>> = {
   'Marketing': ['Design', 'Email', 'Analytics', 'AI'],
   'Design': ['Marketing', 'Video'],
   'Productivity': ['AI', 'Email'],
@@ -27,6 +27,12 @@ const WORKFLOW_CONNECTIONS: Record<Category, Category[]> = {
   'Analytics': ['Marketing', 'Dev Tools'],
   'Email': ['Marketing', 'AI', 'Productivity'],
   'Video': ['Design', 'Marketing'],
+  'E-commerce': ['Marketing', 'Analytics'],
+  'Web Hosting': ['Dev Tools', 'Analytics'],
+  'Course Builder': ['LMS', 'Marketing', 'Video'],
+  'LMS': ['Course Builder', 'File Sharing'],
+  'Web Meeting / Webinar': ['Video', 'Marketing'],
+  'File Sharing': ['Productivity', 'LMS'],
   'Other': [],
 };
 

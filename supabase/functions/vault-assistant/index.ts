@@ -7,6 +7,89 @@ const corsHeaders = {
     "authorization, x-client-info, apikey, content-type, x-supabase-client-platform, x-supabase-client-platform-version, x-supabase-client-runtime, x-supabase-client-runtime-version",
 };
 
+/**
+ * Prefer a model available on current Groq free/dev catalogues.
+ * Override via GROQ_MODEL secret if needed.
+ */
+const GROQ_MODEL = Deno.env.get("GROQ_MODEL") || "openai/gpt-oss-20b";
+const MAX_TOOLS_IN_PROMPT = 80;
+const MAX_CHAT_MESSAGES = 20;
+
+type ChatMessage = { role: string; content: string };
+
+function summarizeByCategory(tools: any[]) {
+  const map = new Map<string, { count: number; spend: number }>();
+  for (const t of tools) {
+    const key = t.category || "Other";
+    const prev = map.get(key) || { count: 0, spend: 0 };
+    prev.count += 1;
+    prev.spend += Number(t.price) || 0;
+    map.set(key, prev);
+  }
+  return [...map.entries()]
+    .sort((a, b) => b[1].spend - a[1].spend)
+    .map(([cat, v]) => `${cat}: ${v.count} tools, $${v.spend.toFixed(2)}`)
+    .join("; ");
+}
+
+function buildVaultContext(tools: any[] | null) {
+  const list = tools || [];
+  const toolCount = list.length;
+  const totalSpend = list.reduce((sum, t) => sum + (Number(t.price) || 0), 0);
+  const unusedTools = list.filter((t) => !t.last_used);
+  const mostUsed = [...list]
+    .sort((a, b) => (b.times_used || 0) - (a.times_used || 0))
+    .slice(0, 8);
+
+  const unusedSample = unusedTools
+    .slice(0, 25)
+    .map((t) => `${t.name} ($${t.price || 0})`)
+    .join(", ");
+
+  const unusedExtra =
+    unusedTools.length > 25 ? ` (+${unusedTools.length - 25} more)` : "";
+
+  // Prefer high-signal tools in the detailed list when vault is large
+  const detailed = [...list]
+    .sort((a, b) => {
+      const unusedA = a.last_used ? 0 : 1;
+      const unusedB = b.last_used ? 0 : 1;
+      if (unusedA !== unusedB) return unusedB - unusedA;
+      return (b.times_used || 0) - (a.times_used || 0);
+    })
+    .slice(0, MAX_TOOLS_IN_PROMPT);
+
+  const detailedLines = detailed
+    .map((t) => {
+      const last = t.last_used
+        ? new Date(t.last_used).toLocaleDateString()
+        : "never";
+      const tags = t.tags?.length ? `, tags: ${t.tags.join(", ")}` : "";
+      return `- ${t.name} (${t.category || "Other"}, ${t.platform || "Other"}) — $${t.price || 0}, used ${t.times_used || 0}x, last used: ${last}${tags}`;
+    })
+    .join("\n");
+
+  const truncatedNote =
+    toolCount > MAX_TOOLS_IN_PROMPT
+      ? `\n_(Showing ${MAX_TOOLS_IN_PROMPT} of ${toolCount} tools — prioritized unused + most used. Ask for a specific category/name for more detail.)_\n`
+      : "";
+
+  return `
+## User's StackVault Data (live from database)
+
+**Overview:** ${toolCount} tools, $${totalSpend.toFixed(2)} total investment
+**By category:** ${summarizeByCategory(list) || "N/A"}
+
+**Tool sample:**
+${detailedLines || "No tools added yet."}
+${truncatedNote}
+
+**Unused tools (potential waste):** ${unusedTools.length} total${unusedSample ? ` — ${unusedSample}${unusedExtra}` : " — none"}
+
+**Top used:** ${mostUsed.map((t) => `${t.name} (${t.times_used || 0} uses)`).join(", ") || "N/A"}
+`;
+}
+
 serve(async (req) => {
   console.log(`Vault Assistant request: ${req.method} ${new URL(req.url).pathname}`);
 
@@ -19,7 +102,9 @@ serve(async (req) => {
     if (!GROQ_API_KEY) {
       console.error("GROQ_API_KEY is not configured");
       return new Response(
-        JSON.stringify({ error: "AI service configuration error. GROQ_API_KEY is missing." }),
+        JSON.stringify({
+          error: "AI service configuration error. GROQ_API_KEY is missing.",
+        }),
         { status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" } }
       );
     }
@@ -40,7 +125,10 @@ serve(async (req) => {
       { global: { headers: { Authorization: authHeader } } }
     );
 
-    const { data: { user }, error: authError } = await supabase.auth.getUser(token);
+    const {
+      data: { user },
+      error: authError,
+    } = await supabase.auth.getUser(token);
     if (authError || !user) {
       return new Response(JSON.stringify({ error: "Invalid authentication" }), {
         status: 401,
@@ -49,202 +137,104 @@ serve(async (req) => {
     }
 
     const userId = user.id;
-    const { messages } = await req.json();
+    const body = await req.json().catch(() => ({}));
+    const rawMessages: ChatMessage[] = Array.isArray(body?.messages)
+      ? body.messages
+      : [];
 
-    // Fetch user's vault data for context
-    const { data: tools } = await supabase
+    // Keep only valid chat turns; drop oversized history
+    const messages = rawMessages
+      .filter(
+        (m) =>
+          m &&
+          (m.role === "user" || m.role === "assistant") &&
+          typeof m.content === "string" &&
+          m.content.trim().length > 0
+      )
+      .slice(-MAX_CHAT_MESSAGES)
+      .map((m) => ({
+        role: m.role,
+        content: m.content.slice(0, 4000),
+      }));
+
+    if (messages.length === 0) {
+      return new Response(JSON.stringify({ error: "No messages provided" }), {
+        status: 400,
+        headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
+    }
+
+    // Avoid selecting columns that may not exist (e.g. billing_cycle)
+    const { data: tools, error: toolsError } = await supabase
       .from("tools")
-      .select("name, category, platform, price, billing_cycle, last_used, times_used, purchase_date, tags, usage_goal, annual_value, notes")
+      .select(
+        "name, category, platform, price, last_used, times_used, purchase_date, tags, usage_goal, annual_value, notes"
+      )
       .eq("user_id", userId);
 
-    const { data: usageLogs } = await supabase
-      .from("usage_logs")
-      .select("tool_id, timestamp, source, duration")
-      .eq("user_id", userId)
-      .order("timestamp", { ascending: false })
-      .limit(100);
+    if (toolsError) {
+      console.warn("tools fetch warning:", toolsError.message);
+    }
 
-    // Build vault context summary
-    const toolCount = tools?.length || 0;
-    const totalSpend = tools?.reduce((sum: number, t: any) => sum + (Number(t.price) || 0), 0) || 0;
-    const unusedTools = tools?.filter((t: any) => !t.last_used) || [];
-    const mostUsed = [...(tools || [])].sort((a: any, b: any) => (b.times_used || 0) - (a.times_used || 0)).slice(0, 5);
-
-    const vaultContext = `
-## User's StackVault Data (live from database)
-
-**Overview:** ${toolCount} tools, $${totalSpend.toFixed(2)} total investment
-
-**All Tools:**
-${tools?.map((t: any) => `- ${t.name} (${t.category}, ${t.platform}) — $${t.price || 0}/${t.billing_cycle || 'one-time'}, used ${t.times_used || 0} times, last used: ${t.last_used ? new Date(t.last_used).toLocaleDateString() : 'never'}${t.tags?.length ? `, tags: ${t.tags.join(', ')}` : ''}`).join('\n') || 'No tools added yet.'}
-
-**Unused Tools (potential waste):** ${unusedTools.length > 0 ? unusedTools.map((t: any) => `${t.name} ($${t.price || 0})`).join(', ') : 'None — great job!'}
-
-**Top 5 Most Used:** ${mostUsed.map((t: any) => `${t.name} (${t.times_used || 0} uses)`).join(', ') || 'N/A'}
-`;
+    const vaultContext = buildVaultContext(tools);
 
     const appKnowledge = `
-## App Knowledge Base (Step-by-Step Guides)
+## App Knowledge Base (concise)
 
-### 🚀 Navigation & Stats
-- **Dashboard**: View high-level ROI and investment stats at [Dashboard](/dashboard).
-- **Tool Library**: Manage all your tools in one place at [Tool Library](/library).
-- **Analytics**: Deep dive into spending and usage charts at [Analytics](/analytics).
-- **Insights**: Historical trends and usage summaries at [Insights](/insights).
-- **Tool Network**: Visual graph of tool relationships at [Network](/network).
+### Navigation
+- Dashboard [/dashboard] — ROI, refunds, graveyard, quick insights
+- Tool Library [/library] — add, edit, Bulk Import CSV, compare
+- Analytics [/analytics] — spend, categories, Stack Score, platforms
+- Insights [/insights] — Time Machine, what-if calculator
+- Network [/network] — tool relationship graph
+- Stacks [/stacks] — workspaces (Agency: up to 5)
+- Settings [/settings] — billing, redeem codes, team, branding
 
-### 📊 Dashboard Sections
-- **Recently Added**: Shows the 5 most recently added tools with name, category, price, and date added. Helps users track their latest acquisitions.
-- **Quick Insights**: A summary panel showing key metrics — total tools count, active vs unused tools, wasted spend on unused tools, and top spending categories. Gives an instant health check of the stack.
-- **Tool Graveyard**: Lists tools that have never been used (timesUsed = 0 or lastUsed = null). These represent wasted investment. Users should consider using or removing these tools.
-- **Most Used Tools**: Ranks tools by usage count (timesUsed) in descending order. Shows the top 5 most engaged tools with usage counts. Helps identify the most valuable tools in the stack.
-- **Refund Alerts**: Warns about tools with refund windows closing soon. Refund window is 60 days from purchase date. Alerts appear when ≤10 days remain. Sorted by urgency (soonest deadline first). If no alerts, shows "All clear!"
+### Common tasks
+- Add tool: Library → Add Tool (⌘A)
+- Bulk import: Library → Bulk Import → CSV (Name, Category, Platform, Price, Purchase Date, Notes)
+- Export: ⌘E
+- Redeem plan code: Settings → Billing
 
-### 📈 Analytics Page
-- **Spend Breakdown**: Shows total investment, active tools value, and unused tools value with progress bars.
-- **Tools by Category**: Displays count and spend per category (Marketing, Design, Productivity, AI, Dev Tools, Analytics, Email, Video, Other).
-- **Stack Score™**: A health percentage for the stack. 🏆 70%+ excellent, ✅ 50-69% good, ⚠️ 30-49% needs attention, 🚨 <30% critical. Based on tools used, never opened, and average price.
-- **Platform Distribution**: Count of tools from each platform (AppSumo, DealMirror, DealFuel, StackSocial, LTD, Other).
+### Categories
+Marketing, Design, Productivity, AI, Dev Tools, Analytics, Email, Video, Other
 
-### 🛠️ Common Tasks
-- **How to add a tool**:
-  1. Go to the [Tool Library](/library).
-  2. Click **Add Tool** (or press **⌘A**).
-  3. Enter name, category, and price, then click **Save**.
-- **How to bulk import**:
-  1. Go to the [Tool Library](/library).
-  2. Click **Bulk Import**.
-  3. Paste CSV data (Name, Category, Platform, Price) or upload a file.
-- **How to invite teammates**:
-  1. Go to [Settings](/settings).
-  2. Click the **Team** tab.
-  3. Enter an email address and click **Invite**.
-- **How to export data**:
-  1. Press **⌘E** anywhere in the app to download your vault as a CSV.
+### Stack Score
+(Tools with ≥1 use / Total tools) × 100. Improve by using or removing unused tools.
 
-### ⌨️ Main Shortcuts
-- **⌘K**: Search / Command Palette
-- **⌘A**: Add Tool
-- **⌘E**: Export CSV
-- **⌘S**: Share Stack
-- **⌘T**: Toggle Dark/Light Mode
-- **⌘/**: View all shortcuts
-
-### 📅 Weekly Usage Summary (Dashboard)
-- Displayed on the Dashboard showing this week's engagement stats.
-- **Total Sessions**: Number of tool usage sessions recorded this week.
-- **Week-over-Week Comparison**: Shows if sessions increased or decreased compared to last week (e.g., "+3 vs last week").
-- **Most Used Tool This Week**: The tool with the highest session count in the current week.
-- **Active Days**: How many days this week the user logged at least one session.
-- **Not Used This Week**: Lists tools that had zero sessions during the current week — a nudge to re-engage with neglected tools.
-
-### ⏳ Time Machine (Insights Page)
-- Located on the [Insights](/insights) page.
-- **Interactive Timeline Slider**: Drag to travel back in time and see how the stack looked at any past date.
-- **Stack Growth Visualization**: Shows how the number of tools and total spending evolved over time.
-- **Spending Over Time**: Charts cumulative investment growth from the first tool purchase to today.
-- **What-If Calculator**: Also on Insights — lets users simulate scenarios:
-  - "What if I refund Tool X?" → shows updated spend and Stack Score.
-  - "What if I buy a new tool at $Y?" → shows projected impact on budget.
-  - "What if I consolidate 3 tools into 1?" → shows potential savings.
-- Helps users make data-driven decisions about their stack.
-
-### 🔥 Usage Streaks
-- Each tool tracks **currentStreak** (consecutive days used) and **longestStreak** (all-time best).
-- Streaks reset if a tool isn't used for a day.
-- Streaks encourage consistent engagement and help identify which tools users truly rely on.
-- A streak badge appears on tools with active streaks.
-
-### 🏆 Stack Score™
-- A health percentage for the user's entire tool collection.
-- **Formula**: (Tools with at least one use / Total tools) × 100.
-- Ratings: 🏆 70%+ excellent, ✅ 50-69% good, ⚠️ 30-49% needs attention, 🚨 <30% critical.
-- Updates in real-time when a tool is marked as used.
-- Displayed on the Dashboard and Analytics page.
-- To improve Stack Score: use unused tools or remove tools you'll never use.
-
-### 🎖️ Achievement Badges
-- Gamification system that rewards good tool management habits.
-- **Collection badges**: Getting Started (1 tool), Collector (10), Whale (25), Kraken (50).
-- **Efficiency badges**: Optimizer (high Stack Score), Curator (organized tags), Active User (daily usage), Minimalist (lean stack).
-- **Savings badges**: Deal Hunter (great deals), Refund Master (timely refunds), Steals (tools under $20).
-- **Streak badges**: On Fire (7-day streak), Consistent (30-day), Marathon (90-day).
-- Badges unlock with toast notifications and are viewable in the achievements panel.
-
-### 💰 ROI Calculator
-- **Cost-per-use**: Tool price ÷ times used. Lower is better.
-- **ROI Status Badges**: 🏆 Excellent (<$1/use), ✅ Good ($1-5/use), ⚠️ Fair ($5-10/use), 🚨 Poor (>$10/use or never used).
-- **Metrics shown**: Cost-per-use, days owned, average monthly uses, ROI status.
-- **Visible in 3 places**: Tool Detail modal (detailed), Tool cards (small badge), ROI Leaderboard on Analytics (best & worst ROI tools).
-- To improve ROI: use tools more frequently or refund tools with poor ROI.
-
-### 🔄 Tool Comparison
-- Select 2-3 tools from the [Library](/library) for side-by-side comparison.
-- Opens a full-screen modal comparing: price, purchase date, times used, last used, cost-per-use, days owned, category, platform, and ROI status.
-- Includes an AI recommendation (e.g., "Keep this tool, refund others" or "Compare features to decide").
-- Quick action buttons allow direct consolidation decisions.
-
-### 📦 Portfolio Appraisal
-- Calculates estimated **Resale Value** and **Market Value** (annual subscription equivalent) of the entire tool collection.
-- Helps users understand the total financial impact of their stack.
-- Identifies potential recovered value from selling unused tools.
-
-### ⚔️ Stack Battles (Agency Tier)
-- Compare your stack efficiency against other users via challenge codes.
-- Go to [Battles](/battles) to create or join a battle.
-- Metrics compared: total tools, Stack Score, average ROI, total spend, and usage consistency.
-- Great for teams or communities to benchmark their tool management.
-- Agency-tier feature — available to Agency plan users.
-
-### 🕸️ Tool Relationship Network
-- Interactive visualization at [Network](/network) mapping connections between tools.
-- Tools are grouped into workflow clusters (e.g., Marketing, Design, Productivity).
-- Lines connect tools that belong to the same workflow or category.
-- **Orphan tools** are highlighted — these are disconnected from any active workflow, suggesting they may be redundant.
-- Helps users visualize their ecosystem and spot optimization opportunities.
-
-### 🌐 Public Stack Profiles (Agency Tier)
-- Share your tool collection publicly at a customizable URL.
-- Includes a "Steal My Stack" button so others can copy your setup.
-- Privacy settings allow toggling visibility of prices, usage data, and specific tools.
-- Configurable in [Settings](/settings).
+### ROI
+Cost-per-use = price ÷ times used. Lower is better.
 `;
 
-    const systemPrompt = `You are the StackVault AI Assistant — a smart, concise advisor for SaaS tool portfolio management.
+    const systemPrompt = `You are the StackVault AI Assistant — a smart, concise advisor for SaaS/LTD tool portfolio management.
 
-You have access to the user's live vault data and the application knowledge base below. 
+You have access to the user's live vault data and a short app knowledge base.
 
 ${vaultContext}
 
 ${appKnowledge}
 
-Rules for answering:
-1. When asked about app features, provide the **step-by-step guide** and the **direct link** from the Knowledge Base.
-2. For tool analysis, focus on:
-   - Underused or unused tools (waste detection)
-   - ROI analysis and cost-per-use insights
-   - Tool consolidation recommendations
-3. Be specific — reference actual tool names and prices from the user's data.
-4. Keep answers concise and actionable (use bullet points).
-5. If the user has no tools yet, encourage them to add tools to their vault first.
-6. Format currency as USD.
-7. Use the relative links provided (e.g., [Library](/library)) so they are clickable in the chat UI.`;
+Rules:
+1. For app how-tos, give step-by-step steps and a relative link (e.g. [Library](/library)).
+2. For tool analysis: unused/waste, ROI/cost-per-use, consolidation — cite real tool names and prices from vault data.
+3. Keep answers concise and actionable (bullets).
+4. If the vault is empty, encourage adding tools first.
+5. Format money as USD.
+6. If the user asks about a tool not in the sample, say you can analyze by category/name and ask them to name it.`;
 
-    // Convert messages for Groq/OpenAI format
     const groqMessages = [
       { role: "system", content: systemPrompt },
-      ...messages
+      ...messages,
     ];
 
-    // Call Groq API with streaming
     const response = await fetch("https://api.groq.com/openai/v1/chat/completions", {
       method: "POST",
       headers: {
-        "Authorization": `Bearer ${GROQ_API_KEY}`,
+        Authorization: `Bearer ${GROQ_API_KEY}`,
         "Content-Type": "application/json",
       },
       body: JSON.stringify({
-        model: "llama-3.3-70b-versatile",
+        model: GROQ_MODEL,
         messages: groqMessages,
         stream: true,
         temperature: 0.7,
@@ -255,20 +245,33 @@ Rules for answering:
     if (!response.ok) {
       const errorText = await response.text();
       console.error("Groq API error:", response.status, errorText);
-      return new Response(
-        JSON.stringify({ error: `Groq API error: ${response.status}` }),
-        { status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" } }
-      );
+
+      let friendly = `AI provider error (${response.status}). Please try again.`;
+      if (response.status === 401 || response.status === 403) {
+        friendly = "AI service authentication failed. Please contact support.";
+      } else if (response.status === 429) {
+        friendly = "AI is rate limited right now. Please try again in a minute.";
+      } else if (response.status === 404 || /does not exist|deprecat/i.test(errorText)) {
+        friendly = "AI model unavailable. The team has been notified.";
+      } else if (response.status === 413 || /context|token|too large/i.test(errorText)) {
+        friendly = "Your vault is too large for one request. Try a more specific question.";
+      }
+
+      return new Response(JSON.stringify({ error: friendly, details: errorText.slice(0, 300) }), {
+        status: response.status === 429 ? 429 : 500,
+        headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
     }
 
     return new Response(response.body, {
       headers: { ...corsHeaders, "Content-Type": "text/event-stream" },
     });
-
   } catch (e) {
     console.error("vault-assistant error:", e);
     return new Response(
-      JSON.stringify({ error: e instanceof Error ? e.message : "Unknown error" }),
+      JSON.stringify({
+        error: e instanceof Error ? e.message : "Unknown error",
+      }),
       { status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" } }
     );
   }

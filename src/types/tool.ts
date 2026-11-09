@@ -23,7 +23,9 @@ export interface Tool {
   lastUsed: string | null;
   timesUsed: number;
   tags?: string[];
+  /** Product / tool URL (also used by extension tracking). */
   toolUrl?: string;
+  license?: string;
   usageHistory?: UsageEntry[];
   currentStreak?: number;
   longestStreak?: number;
@@ -43,18 +45,10 @@ export const SORT_OPTIONS: { value: SortOption; label: string }[] = [
   { value: 'usage', label: 'Most Used' },
 ];
 
-export type Category = 
-  | 'Marketing'
-  | 'Design'
-  | 'Productivity'
-  | 'AI'
-  | 'Dev Tools'
-  | 'Analytics'
-  | 'Email'
-  | 'Video'
-  | 'Other';
+/** Free-form category name; defaults + per-user customs. */
+export type Category = string;
 
-export type Platform = 
+export type Platform =
   | 'LTD'
   | 'AppSumo'
   | 'DealMirror'
@@ -62,17 +56,38 @@ export type Platform =
   | 'StackSocial'
   | 'Other';
 
-export const CATEGORIES: Category[] = [
+export const DEFAULT_CATEGORIES: Category[] = [
   'Marketing',
   'Design',
   'Productivity',
   'AI',
   'Dev Tools',
   'Analytics',
+  'E-commerce',
+  'Web Hosting',
+  'Course Builder',
+  'LMS',
+  'Web Meeting / Webinar',
+  'File Sharing',
   'Email',
   'Video',
-  'Other'
+  'Other',
 ];
+
+/** @deprecated Prefer DEFAULT_CATEGORIES; kept for existing imports. */
+export const CATEGORIES = DEFAULT_CATEGORIES;
+
+export const LICENSE_OPTIONS = [
+  'Lifetime',
+  'Annual',
+  'Monthly',
+  'Quarterly',
+  'Free',
+  'Open Source',
+  'Custom',
+] as const;
+
+export type LicenseOption = (typeof LICENSE_OPTIONS)[number];
 
 export const PLATFORMS: Platform[] = [
   'LTD',
@@ -80,9 +95,37 @@ export const PLATFORMS: Platform[] = [
   'DealMirror',
   'DealFuel',
   'StackSocial',
-  'Other'
+  'Other',
 ];
 
 export const getPlatformLabel = (platform: Platform): string => {
   return platform;
 };
+
+export function normalizeCategoryName(name: string): string {
+  return name.trim().replace(/\s+/g, ' ');
+}
+
+export function categoriesEqual(a: string, b: string): boolean {
+  return normalizeCategoryName(a).toLowerCase() === normalizeCategoryName(b).toLowerCase();
+}
+
+export function isValidHttpUrl(value: string): boolean {
+  const trimmed = value.trim();
+  if (!trimmed) return false;
+  try {
+    const withProtocol = /^https?:\/\//i.test(trimmed) ? trimmed : `https://${trimmed}`;
+    const url = new URL(withProtocol);
+    return url.protocol === 'http:' || url.protocol === 'https:';
+  } catch {
+    return false;
+  }
+}
+
+export function normalizeProductUrl(value: string): string | undefined {
+  const trimmed = value.trim();
+  if (!trimmed) return undefined;
+  const withProtocol = /^https?:\/\//i.test(trimmed) ? trimmed : `https://${trimmed}`;
+  if (!isValidHttpUrl(withProtocol)) return undefined;
+  return withProtocol;
+}

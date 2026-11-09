@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { X, Mail, Sparkles, AlertCircle } from 'lucide-react';
-import { Tool, CATEGORIES, PLATFORMS, Category, Platform, getPlatformLabel } from '@/types/tool';
+import { Tool, PLATFORMS, Category, Platform, getPlatformLabel } from '@/types/tool';
+import { CategorySelect } from '@/components/CategorySelect';
 import { toast } from 'sonner';
 
 interface ParsedToolData {
@@ -254,17 +255,14 @@ export function EmailImportModal({ isOpen, onClose, onImport }: EmailImportModal
                   <label className="text-sm font-medium text-foreground">
                     Category <span className="text-destructive">*</span>
                   </label>
-                  <select
+                  <CategorySelect
                     value={parsedData?.category || ''}
-                    onChange={(e) => setParsedData(prev => prev ? { ...prev, category: e.target.value as Category } : null)}
-                    className="input-field w-full"
+                    onChange={(category) =>
+                      setParsedData((prev) => (prev ? { ...prev, category } : null))
+                    }
                     required
-                  >
-                    <option value="">Select category</option>
-                    {CATEGORIES.map(cat => (
-                      <option key={cat} value={cat}>{cat}</option>
-                    ))}
-                  </select>
+                    showManageLink={false}
+                  />
                 </div>
 
                 <div className="space-y-2">

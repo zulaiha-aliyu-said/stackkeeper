@@ -53,6 +53,7 @@
            times_used: number;
            tags: string[] | null;
            tool_url: string | null;
+           license: string | null;
            usage_history: Json | null;
            current_streak: number;
            longest_streak: number;
@@ -79,6 +80,7 @@
            times_used?: number;
            tags?: string[] | null;
            tool_url?: string | null;
+           license?: string | null;
            usage_history?: Json | null;
            current_streak?: number;
            longest_streak?: number;
@@ -105,6 +107,7 @@
            times_used?: number;
            tags?: string[] | null;
            tool_url?: string | null;
+           license?: string | null;
            usage_history?: Json | null;
            current_streak?: number;
            longest_streak?: number;

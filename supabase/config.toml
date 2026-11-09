@@ -1,5 +1,4 @@
-[project]
-id = "wfbrmywecdrtidcbnxoe"
+project_id = "wfbrmywecdrtidcbnxoe"
 
 [functions.vault-assistant]
 verify_jwt = false

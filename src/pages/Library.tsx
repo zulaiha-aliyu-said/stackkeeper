@@ -1,5 +1,5 @@
 import { useState, useMemo } from 'react';
-import { Search, Plus, Filter, ArrowUpDown, Download, AlertTriangle, Tag, Mail, GitCompare, CheckSquare, Square, Upload } from 'lucide-react';
+import { Search, Plus, Filter, ArrowUpDown, Download, AlertTriangle, Tag, Mail, GitCompare, CheckSquare, Square, Upload, FolderOpen } from 'lucide-react';
 import { Layout } from '@/components/Layout';
 import { ToolCard } from '@/components/ToolCard';
 import { EmptyState } from '@/components/EmptyState';
@@ -8,14 +8,17 @@ import { ToolDetailModal } from '@/components/ToolDetailModal';
 import { EmailImportModal } from '@/components/EmailImportModal';
 import { CompareToolsModal } from '@/components/CompareToolsModal';
 import { BulkImportModal } from '@/components/BulkImportModal';
+import { ManageCategoriesModal } from '@/components/ManageCategoriesModal';
 import { useTools } from '@/hooks/useTools';
+import { useCategories } from '@/hooks/useCategories';
 import { StackSelector } from '@/components/StackSelector';
 import { useStacks } from '@/hooks/useStacks';
-import { Tool, CATEGORIES, Category, SortOption, SORT_OPTIONS } from '@/types/tool';
+import { Tool, Category, SortOption, SORT_OPTIONS } from '@/types/tool';
 import { toast } from 'sonner';
 
 export default function Library() {
   const { tools, isLoading, addTool, updateTool, deleteTool, markAsUsed, logTimerUsage, sortTools, exportToCSV, getDuplicates, getAllTags } = useTools();
+  const { allCategories } = useCategories();
   const { activeStack } = useStacks();
   
   const [searchQuery, setSearchQuery] = useState('');
@@ -28,6 +31,7 @@ export default function Library() {
   const [selectedForCompare, setSelectedForCompare] = useState<Tool[]>([]);
   const [isCompareModalOpen, setIsCompareModalOpen] = useState(false);
   const [isBulkImportOpen, setIsBulkImportOpen] = useState(false);
+  const [isManageCategoriesOpen, setIsManageCategoriesOpen] = useState(false);
   const [selectedTool, setSelectedTool] = useState<Tool | null>(null);
   const [editTool, setEditTool] = useState<Tool | null>(null);
 
@@ -108,6 +112,14 @@ export default function Library() {
                   <span className="hidden sm:inline">Compare</span>
                 </button>
                 <button
+                  onClick={() => setIsManageCategoriesOpen(true)}
+                  className="btn-secondary flex items-center gap-2"
+                  title="Manage Categories"
+                >
+                  <FolderOpen className="h-5 w-5" />
+                  <span className="hidden sm:inline">Categories</span>
+                </button>
+                <button
                   onClick={() => setIsBulkImportOpen(true)}
                   className="btn-secondary flex items-center gap-2"
                   title="Bulk Import (CSV)"
@@ -186,7 +198,7 @@ export default function Library() {
                 className="input-field pl-10 pr-8 min-w-[160px]"
               >
                 <option value="All">All Categories</option>
-                {CATEGORIES.map(cat => (
+                {allCategories.map(cat => (
                   <option key={cat} value={cat}>{cat}</option>
                 ))}
               </select>
@@ -322,6 +334,11 @@ export default function Library() {
         isOpen={isBulkImportOpen}
         onClose={() => setIsBulkImportOpen(false)}
         onImport={addTool}
+      />
+
+      <ManageCategoriesModal
+        isOpen={isManageCategoriesOpen}
+        onClose={() => setIsManageCategoriesOpen(false)}
       />
     </Layout>
   );

@@ -69,9 +69,11 @@ export function VaultAssistant() {
 
       if (!resp.ok) {
         const err = await resp.json().catch(() => ({ error: 'Request failed' }));
-        if (resp.status === 429) toast.error('Rate limited — try again shortly');
-        else if (resp.status === 402) toast.error('AI credits exhausted');
+        if (resp.status === 429) toast.error(err.error || 'Rate limited — try again shortly');
+        else if (resp.status === 402) toast.error(err.error || 'AI credits exhausted');
         else toast.error(err.error || 'AI request failed');
+        // Remove optimistic empty assistant bubble on hard failure
+        setMessages(prev => prev.filter((m, i) => !(i === prev.length - 1 && m.role === 'assistant' && !m.content)));
         setIsLoading(false);
         return;
       }
