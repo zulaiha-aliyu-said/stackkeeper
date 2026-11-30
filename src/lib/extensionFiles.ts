@@ -868,7 +868,7 @@ document.addEventListener('DOMContentLoaded', async () => {
   // Dashboard link
   document.getElementById('openDashboard').addEventListener('click', (e) => {
     e.preventDefault();
-    chrome.tabs.create({ url: window.location.origin || 'https://stackkeeper.lovable.app' });
+    chrome.tabs.create({ url: window.location.origin || 'https://stackvault.pages.dev' });
   });
 });
 

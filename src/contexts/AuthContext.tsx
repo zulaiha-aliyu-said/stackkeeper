@@ -1,7 +1,13 @@
 import React, { createContext, useContext, useState, useEffect, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { toast } from 'sonner';
-import { supabase, supabaseConfigured } from '@/integrations/supabase/client';
+import {
+    supabase,
+    supabaseConfigured,
+    markPasswordRecovery,
+    clearPasswordRecovery,
+    hasPasswordRecovery,
+} from '@/integrations/supabase/client';
 import type { User, Session } from '@supabase/supabase-js';
 
 interface Profile {
@@ -28,6 +34,9 @@ interface AuthContextType {
     impersonation: ImpersonationState;
     login: (email: string, password: string) => Promise<void>;
     signup: (email: string, password: string, full_name: string) => Promise<void>;
+    requestPasswordReset: (email: string) => Promise<void>;
+    updatePassword: (password: string) => Promise<void>;
+    isPasswordRecovery: boolean;
     logout: () => Promise<void>;
     impersonateUser: (userId: string) => Promise<void>;
     stopImpersonating: () => Promise<void>;
@@ -61,6 +70,7 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
             ? readImpersonation()
             : { active: false, targetEmail: null, targetName: null, adminEmail: null }
     );
+    const [isPasswordRecovery, setIsPasswordRecovery] = useState(() => hasPasswordRecovery());
     const navigate = useNavigate();
 
     const fetchProfile = async (userId: string) => {
@@ -100,7 +110,11 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
         });
 
         const { data: { subscription } } = supabase.auth.onAuthStateChange(
-            (_event, session) => {
+            (event, session) => {
+                if (event === 'PASSWORD_RECOVERY') {
+                    markPasswordRecovery();
+                    setIsPasswordRecovery(true);
+                }
                 setSession(session);
                 setUser(session?.user ?? null);
 
@@ -135,6 +149,34 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
         }
 
         toast.success('Welcome back!');
+        navigate('/dashboard');
+    };
+
+    const requestPasswordReset = async (email: string) => {
+        const redirectTo = `${window.location.origin}/reset-password`;
+        const { error } = await supabase.auth.resetPasswordForEmail(email.trim(), {
+            redirectTo,
+        });
+
+        if (error) {
+            toast.error(error.message);
+            throw error;
+        }
+
+        toast.success('If an account exists for that email, we sent a reset link.');
+    };
+
+    const updatePassword = async (password: string) => {
+        const { error } = await supabase.auth.updateUser({ password });
+
+        if (error) {
+            toast.error(error.message);
+            throw error;
+        }
+
+        clearPasswordRecovery();
+        setIsPasswordRecovery(false);
+        toast.success('Password updated. You are signed in.');
         navigate('/dashboard');
     };
 
@@ -182,6 +224,8 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
 
     const logout = async () => {
         clearImpersonation();
+        clearPasswordRecovery();
+        setIsPasswordRecovery(false);
         const { error } = await supabase.auth.signOut();
         if (error) {
             toast.error('Error signing out');
@@ -311,6 +355,9 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
                 impersonation,
                 login,
                 signup,
+                requestPasswordReset,
+                updatePassword,
+                isPasswordRecovery,
                 logout,
                 impersonateUser,
                 stopImpersonating,

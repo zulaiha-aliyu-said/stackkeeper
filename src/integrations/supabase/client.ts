@@ -6,6 +6,36 @@ const SUPABASE_ANON_KEY = import.meta.env.VITE_SUPABASE_ANON_KEY || 'eyJhbGciOiJ
 
 export const supabaseConfigured = !!(SUPABASE_URL && SUPABASE_ANON_KEY);
 
+const PASSWORD_RECOVERY_FLAG = 'sv_password_recovery';
+
+let recoveryFromUrl = false;
+
+export function markPasswordRecovery() {
+  recoveryFromUrl = true;
+  if (typeof window === 'undefined') return;
+  sessionStorage.setItem(PASSWORD_RECOVERY_FLAG, '1');
+}
+
+export function clearStoredPasswordRecovery() {
+  if (typeof window === 'undefined') return;
+  sessionStorage.removeItem(PASSWORD_RECOVERY_FLAG);
+}
+
+export function clearPasswordRecovery() {
+  recoveryFromUrl = false;
+  clearStoredPasswordRecovery();
+}
+
+export function hasPasswordRecovery() {
+  if (recoveryFromUrl) return true;
+  if (typeof window === 'undefined') return false;
+  return sessionStorage.getItem(PASSWORD_RECOVERY_FLAG) === '1';
+}
+
+if (typeof window !== 'undefined' && window.location.href.includes('type=recovery')) {
+  markPasswordRecovery();
+}
+
 if (!supabaseConfigured) {
   console.warn(
     'Supabase environment variables are not set. Backend features will be unavailable. ' +
