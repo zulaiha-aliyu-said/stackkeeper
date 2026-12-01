@@ -28,6 +28,8 @@ interface AuthContextType {
     impersonation: ImpersonationState;
     login: (email: string, password: string) => Promise<void>;
     signup: (email: string, password: string, full_name: string) => Promise<void>;
+    requestPasswordReset: (email: string) => Promise<void>;
+    updatePassword: (password: string) => Promise<void>;
     logout: () => Promise<void>;
     impersonateUser: (userId: string) => Promise<void>;
     stopImpersonating: () => Promise<void>;
@@ -35,6 +37,20 @@ interface AuthContextType {
 
 const IMPERSONATION_KEY = 'sv_impersonation';
 const ADMIN_SESSION_KEY = 'sv_admin_session';
+const PASSWORD_RECOVERY_KEY = 'sv_password_recovery';
+
+function markRecoveryFromUrl() {
+    if (typeof window === 'undefined') return;
+    const hash = new URLSearchParams(window.location.hash.replace(/^#/, ''));
+    const search = new URLSearchParams(window.location.search);
+    const type = hash.get('type') || search.get('type');
+    const errorCode = hash.get('error_code') || search.get('error_code');
+    if (type === 'recovery' || errorCode === 'otp_expired') {
+        sessionStorage.setItem(PASSWORD_RECOVERY_KEY, '1');
+    }
+}
+
+markRecoveryFromUrl();
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
 
@@ -100,9 +116,25 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
         });
 
         const { data: { subscription } } = supabase.auth.onAuthStateChange(
-            (_event, session) => {
+            (event, session) => {
                 setSession(session);
                 setUser(session?.user ?? null);
+
+                if (event === 'PASSWORD_RECOVERY') {
+                    sessionStorage.setItem(PASSWORD_RECOVERY_KEY, '1');
+                    setTimeout(() => {
+                        if (window.location.pathname !== '/auth/reset') {
+                            navigate(
+                                {
+                                    pathname: '/auth/reset',
+                                    search: window.location.search,
+                                    hash: window.location.hash,
+                                },
+                                { replace: true }
+                            );
+                        }
+                    }, 0);
+                }
 
                 if (session?.user) {
                     setTimeout(() => {
@@ -115,7 +147,20 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
         );
 
         return () => subscription.unsubscribe();
-    }, []);
+    }, [navigate]);
+
+    useEffect(() => {
+        if (sessionStorage.getItem(PASSWORD_RECOVERY_KEY) !== '1') return;
+        if (window.location.pathname === '/auth/reset') return;
+        navigate(
+            {
+                pathname: '/auth/reset',
+                search: window.location.search,
+                hash: window.location.hash,
+            },
+            { replace: true }
+        );
+    }, [navigate]);
 
     const login = async (email: string, password: string) => {
         const { data, error } = await supabase.auth.signInWithPassword({
@@ -174,6 +219,31 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
         }
     };
 
+    const requestPasswordReset = async (email: string) => {
+        const redirectTo = `${window.location.origin}/auth/reset`;
+        const { error } = await supabase.auth.resetPasswordForEmail(email, {
+            redirectTo,
+        });
+
+        if (error) {
+            toast.error(error.message);
+            throw error;
+        }
+    };
+
+    const updatePassword = async (password: string) => {
+        const { error } = await supabase.auth.updateUser({ password });
+
+        if (error) {
+            toast.error(error.message);
+            throw error;
+        }
+
+        sessionStorage.removeItem(PASSWORD_RECOVERY_KEY);
+        toast.success('Password updated');
+        navigate('/dashboard');
+    };
+
     const clearImpersonation = useCallback(() => {
         sessionStorage.removeItem(IMPERSONATION_KEY);
         sessionStorage.removeItem(ADMIN_SESSION_KEY);
@@ -182,6 +252,7 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
 
     const logout = async () => {
         clearImpersonation();
+        sessionStorage.removeItem(PASSWORD_RECOVERY_KEY);
         const { error } = await supabase.auth.signOut();
         if (error) {
             toast.error('Error signing out');
@@ -311,6 +382,8 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
                 impersonation,
                 login,
                 signup,
+                requestPasswordReset,
+                updatePassword,
                 logout,
                 impersonateUser,
                 stopImpersonating,
