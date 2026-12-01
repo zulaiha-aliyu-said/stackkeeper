@@ -30,9 +30,15 @@ const signupSchema = z.object({
     password: z.string().min(6, "Password must be at least 6 characters"),
 });
 
+const forgotSchema = z.object({
+    email: z.string().email("Invalid email address"),
+});
+
 export default function AuthPage() {
-    const { login, signup } = useAuth();
+    const { login, signup, requestPasswordReset } = useAuth();
     const [isLoading, setIsLoading] = useState(false);
+    const [view, setView] = useState<"auth" | "forgot">("auth");
+    const [resetSentTo, setResetSentTo] = useState<string | null>(null);
 
     // Login Form
     const loginForm = useForm<z.infer<typeof loginSchema>>({
@@ -46,11 +52,34 @@ export default function AuthPage() {
         defaultValues: { email: "", fullName: "", password: "" },
     });
 
+    const forgotForm = useForm<z.infer<typeof forgotSchema>>({
+        resolver: zodResolver(forgotSchema),
+        defaultValues: { email: "" },
+    });
+
     async function onLogin(data: z.infer<typeof loginSchema>) {
         setIsLoading(true);
         try {
             await login(data.email, data.password);
         } catch (error) {
+            // Error handled by context toaster
+        } finally {
+            setIsLoading(false);
+        }
+    }
+
+    function openForgotPassword() {
+        forgotForm.reset({ email: loginForm.getValues("email") });
+        setResetSentTo(null);
+        setView("forgot");
+    }
+
+    async function onForgotPassword(data: z.infer<typeof forgotSchema>) {
+        setIsLoading(true);
+        try {
+            await requestPasswordReset(data.email);
+            setResetSentTo(data.email);
+        } catch {
             // Error handled by context toaster
         } finally {
             setIsLoading(false);
@@ -73,13 +102,67 @@ export default function AuthPage() {
             <Card className="w-full max-w-md border-border/40 bg-card/95 backdrop-blur supports-[backdrop-filter]:bg-card/60">
                 <CardHeader className="space-y-1">
                     <CardTitle className="text-2xl font-bold tracking-tight text-center">
-                        Welcome to StackVault
+                        {view === "forgot" ? "Reset your password" : "Welcome to StackVault"}
                     </CardTitle>
                     <CardDescription className="text-center">
-                        Manage your stack, track expenses, and battle with friends.
+                        {view === "forgot"
+                            ? resetSentTo
+                                ? "Check your inbox for a link to choose a new password."
+                                : "Enter your email and we will send you a link to choose a new password."
+                            : "Manage your stack, track expenses, and battle with friends."}
                     </CardDescription>
                 </CardHeader>
                 <CardContent>
+                    {view === "forgot" ? (
+                        resetSentTo ? (
+                            <div className="space-y-4">
+                                <p className="text-sm text-muted-foreground text-center">
+                                    If an account exists for {resetSentTo}, we sent a link to reset your password. Check your inbox and spam folder.
+                                </p>
+                                <Button
+                                    className="w-full"
+                                    variant="outline"
+                                    type="button"
+                                    onClick={() => {
+                                        setResetSentTo(null);
+                                        setView("auth");
+                                    }}
+                                >
+                                    Back to sign in
+                                </Button>
+                            </div>
+                        ) : (
+                            <Form {...forgotForm}>
+                                <form onSubmit={forgotForm.handleSubmit(onForgotPassword)} className="space-y-4">
+                                    <FormField
+                                        control={forgotForm.control}
+                                        name="email"
+                                        render={({ field }) => (
+                                            <FormItem>
+                                                <FormLabel>Email</FormLabel>
+                                                <FormControl>
+                                                    <Input placeholder="name@example.com" autoComplete="email" {...field} />
+                                                </FormControl>
+                                                <FormMessage />
+                                            </FormItem>
+                                        )}
+                                    />
+                                    <Button className="w-full" type="submit" disabled={isLoading}>
+                                        {isLoading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                                        Send reset link
+                                    </Button>
+                                    <Button
+                                        className="w-full"
+                                        variant="ghost"
+                                        type="button"
+                                        onClick={() => setView("auth")}
+                                    >
+                                        Back to sign in
+                                    </Button>
+                                </form>
+                            </Form>
+                        )
+                    ) : (
                     <Tabs defaultValue="login" className="w-full">
                         <TabsList className="grid w-full grid-cols-2 mb-4">
                             <TabsTrigger value="login">Login</TabsTrigger>
@@ -107,9 +190,19 @@ export default function AuthPage() {
                                         name="password"
                                         render={({ field }) => (
                                             <FormItem>
-                                                <FormLabel>Password</FormLabel>
+                                                <div className="flex items-center justify-between">
+                                                    <FormLabel>Password</FormLabel>
+                                                    <Button
+                                                        type="button"
+                                                        variant="link"
+                                                        className="h-auto p-0 text-sm font-normal"
+                                                        onClick={openForgotPassword}
+                                                    >
+                                                        Forgot password?
+                                                    </Button>
+                                                </div>
                                                 <FormControl>
-                                                    <Input type="password" {...field} />
+                                                    <Input type="password" autoComplete="current-password" {...field} />
                                                 </FormControl>
                                                 <FormMessage />
                                             </FormItem>
@@ -173,6 +266,7 @@ export default function AuthPage() {
                             </Form>
                         </TabsContent>
                     </Tabs>
+                    )}
                 </CardContent>
             </Card>
         </div>
