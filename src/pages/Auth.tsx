@@ -194,14 +194,16 @@ export default function AuthPage() {
                                                 <FormControl>
                                                     <Input type="password" autoComplete="current-password" {...field} />
                                                 </FormControl>
-                                                <Button
-                                                    type="button"
-                                                    variant="link"
-                                                    className="h-auto self-start p-0 text-sm font-normal"
-                                                    onClick={openForgotPassword}
-                                                >
-                                                    Forgot password?
-                                                </Button>
+                                                <div className="flex justify-end">
+                                                    <Button
+                                                        type="button"
+                                                        variant="link"
+                                                        className="h-auto p-0 text-sm font-normal"
+                                                        onClick={openForgotPassword}
+                                                    >
+                                                        Forgot password?
+                                                    </Button>
+                                                </div>
                                                 <FormMessage />
                                             </FormItem>
                                         )}
