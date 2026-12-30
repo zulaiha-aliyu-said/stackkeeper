@@ -8,6 +8,7 @@ import { ToolDetailModal } from '@/components/ToolDetailModal';
 import { EmailImportModal } from '@/components/EmailImportModal';
 import { CompareToolsModal } from '@/components/CompareToolsModal';
 import { BulkImportModal } from '@/components/BulkImportModal';
+import { AppSumoImportModal } from '@/components/AppSumoImportModal';
 import { useTools } from '@/hooks/useTools';
 import { StackSelector } from '@/components/StackSelector';
 import { useStacks } from '@/hooks/useStacks';
@@ -28,6 +29,7 @@ export default function Library() {
   const [selectedForCompare, setSelectedForCompare] = useState<Tool[]>([]);
   const [isCompareModalOpen, setIsCompareModalOpen] = useState(false);
   const [isBulkImportOpen, setIsBulkImportOpen] = useState(false);
+  const [isAppSumoImportOpen, setIsAppSumoImportOpen] = useState(false);
   const [selectedTool, setSelectedTool] = useState<Tool | null>(null);
   const [editTool, setEditTool] = useState<Tool | null>(null);
 
@@ -106,6 +108,14 @@ export default function Library() {
                 >
                   <GitCompare className="h-5 w-5" />
                   <span className="hidden sm:inline">Compare</span>
+                </button>
+                <button
+                  onClick={() => setIsAppSumoImportOpen(true)}
+                  className="btn-secondary flex items-center gap-2"
+                  title="Import from AppSumo"
+                >
+                  <Download className="h-5 w-5" />
+                  <span className="hidden sm:inline">AppSumo Import</span>
                 </button>
                 <button
                   onClick={() => setIsBulkImportOpen(true)}
@@ -316,6 +326,11 @@ export default function Library() {
         isOpen={isCompareModalOpen}
         onClose={() => { setIsCompareModalOpen(false); setIsCompareMode(false); setSelectedForCompare([]); }}
         tools={selectedForCompare}
+      />
+
+      <AppSumoImportModal
+        isOpen={isAppSumoImportOpen}
+        onClose={() => setIsAppSumoImportOpen(false)}
       />
 
       <BulkImportModal

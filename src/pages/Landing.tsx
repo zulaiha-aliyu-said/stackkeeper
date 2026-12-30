@@ -946,6 +946,8 @@ export default function Landing() {
               <Link to="/contact" className="hover:text-foreground transition-colors">Contact</Link>
               <Link to="/analytics" className="hover:text-foreground transition-colors">Analytics</Link>
               <Link to="/extension" className="hover:text-foreground transition-colors">Extension</Link>
+              <Link to="/privacy" className="hover:text-foreground transition-colors">Privacy</Link>
+              <Link to="/terms" className="hover:text-foreground transition-colors">Terms</Link>
             </div>
             
             <p className="text-sm text-muted-foreground">

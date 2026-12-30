@@ -21,6 +21,8 @@ import Stacks from "./pages/Stacks";
 import NotFound from "./pages/NotFound";
 import Contact from "./pages/Contact";
 import Roadmap from "./pages/Roadmap";
+import Privacy from "./pages/Privacy";
+import Terms from "./pages/Terms";
 import AuthPage from "./pages/Auth";
 import ResetPassword from "./pages/ResetPassword";
 
@@ -76,6 +78,8 @@ const App = () => (
             <Route path="/pricing" element={<Pricing />} />
             <Route path="/contact" element={<Contact />} />
             <Route path="/roadmap" element={<Roadmap />} />
+            <Route path="/privacy" element={<Privacy />} />
+            <Route path="/terms" element={<Terms />} />
             <Route path="/auth" element={<AuthPage />} />
             <Route path="/auth/reset" element={<ResetPassword />} />
 
