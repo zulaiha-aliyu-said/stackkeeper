@@ -161,7 +161,7 @@ export default function Dashboard() {
 
   return (
     <Layout>
-      <div className="space-y-8">
+      <div className="space-y-5 sm:space-y-8">
         {/* Demo Mode Banner */}
         {isUsingDemoData && !demoBannerDismissed && (
           <DemoModeBanner
@@ -174,7 +174,7 @@ export default function Dashboard() {
         {/* Header */}
         <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
           <div>
-            <h1 className="text-3xl font-bold text-foreground">Dashboard</h1>
+            <h1 className="text-2xl font-bold text-foreground sm:text-3xl">Dashboard</h1>
             <p className="text-muted-foreground mt-1">Your lifetime deal command center</p>
           </div>
           <div className="flex gap-2">
@@ -199,7 +199,7 @@ export default function Dashboard() {
         <AIInsightsCard />
 
         {/* Metrics Grid */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
           <MetricCard
             title="Total Tools"
             value={tools.length}

@@ -188,12 +188,12 @@ export default function Library() {
             />
           </div>
           <div className="flex flex-wrap gap-2">
-            <div className="relative">
+            <div className="relative flex-1 sm:flex-none">
               <Filter className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground pointer-events-none" />
               <select
                 value={categoryFilter}
                 onChange={(e) => setCategoryFilter(e.target.value as Category | 'All')}
-                className="input-field pl-10 pr-8 min-w-[160px]"
+                className="input-field min-h-[44px] w-full pl-10 pr-8 sm:min-w-[160px]"
               >
                 <option value="All">All Categories</option>
                 {CATEGORIES.map(cat => (
@@ -207,7 +207,7 @@ export default function Library() {
                 <select
                   value={tagFilter}
                   onChange={(e) => setTagFilter(e.target.value)}
-                  className="input-field pl-10 pr-8 min-w-[140px]"
+                  className="input-field min-h-[44px] w-full pl-10 pr-8 sm:min-w-[140px]"
                 >
                   <option value="All">All Tags</option>
                   {getAllTags.map(tag => (
@@ -216,12 +216,12 @@ export default function Library() {
                 </select>
               </div>
             )}
-            <div className="relative">
+            <div className="relative flex-1 sm:flex-none">
               <ArrowUpDown className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground pointer-events-none" />
               <select
                 value={sortBy}
                 onChange={(e) => setSortBy(e.target.value as SortOption)}
-                className="input-field pl-10 pr-8 min-w-[160px]"
+                className="input-field min-h-[44px] w-full pl-10 pr-8 sm:min-w-[160px]"
               >
                 {SORT_OPTIONS.map(opt => (
                   <option key={opt.value} value={opt.value}>{opt.label}</option>
@@ -247,7 +247,7 @@ export default function Library() {
             description="Try adjusting your search or filters to find what you're looking for."
           />
         ) : (
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3 sm:gap-6">
             {filteredAndSortedTools.map((tool, index) => {
               const isSelected = selectedForCompare.some(t => t.id === tool.id);
               return (
