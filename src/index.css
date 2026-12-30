@@ -234,3 +234,17 @@
     padding-right: env(safe-area-inset-right);
   }
 }
+
+/* Mobile app shell polish (<768px): native-app feel, desktop unchanged */
+@media (max-width: 767px) {
+  html, body { overscroll-behavior-y: none; }
+  body { -webkit-tap-highlight-color: transparent; }
+  .btn-primary, .btn-secondary, .btn-ghost, .input-field { min-height: 44px; }
+  .metric-card { padding: 1rem; border-radius: 1rem; }
+  .tool-card { padding: 1rem; border-radius: 1rem; }
+  .glass-card { border-radius: 1rem; }
+  .page-enter { animation: fadeUp 0.25s ease-out; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .page-enter { animation: none; }
+}

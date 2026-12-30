@@ -144,7 +144,7 @@ export function VaultAssistant() {
       {!isOpen && (
         <button
           onClick={() => setIsOpen(true)}
-          className="fixed bottom-6 right-6 z-50 flex h-14 w-14 items-center justify-center rounded-full bg-primary text-primary-foreground shadow-lg hover:shadow-xl transition-all hover:scale-105 active:scale-95"
+          className="fixed bottom-28 right-4 z-50 flex h-14 w-14 md:bottom-6 md:right-6 items-center justify-center rounded-full bg-primary text-primary-foreground shadow-lg hover:shadow-xl transition-all hover:scale-105 active:scale-95"
           aria-label="Open AI Assistant"
         >
           <Sparkles className="h-6 w-6" />
@@ -153,7 +153,7 @@ export function VaultAssistant() {
 
       {/* Chat panel */}
       {isOpen && (
-        <div className="fixed bottom-6 right-6 z-50 flex w-[380px] max-w-[calc(100vw-2rem)] flex-col rounded-2xl border border-border bg-background shadow-2xl animate-in slide-in-from-bottom-4 duration-300"
+        <div className="fixed bottom-28 right-4 z-50 flex w-[380px] md:bottom-6 md:right-6 max-w-[calc(100vw-2rem)] flex-col rounded-2xl border border-border bg-background shadow-2xl animate-in slide-in-from-bottom-4 duration-300"
           style={{ height: 'min(560px, calc(100vh - 6rem))' }}
         >
           {/* Header */}
