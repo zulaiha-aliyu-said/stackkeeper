@@ -32,10 +32,10 @@ const rarityColors = {
     glow: 'shadow-info/20',
   },
   epic: {
-    bg: 'bg-purple-500/10',
-    border: 'border-purple-500/30',
-    icon: 'text-purple-400',
-    glow: 'shadow-purple-500/20',
+    bg: 'bg-emerald-500/10',
+    border: 'border-emerald-500/30',
+    icon: 'text-emerald-400',
+    glow: 'shadow-emerald-500/20',
   },
   legendary: {
     bg: 'bg-gradient-to-br from-amber-500/20 to-orange-500/20',

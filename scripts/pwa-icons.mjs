@@ -1,5 +1,5 @@
 // Generates StackVault PWA icons (PNG) from the existing Guardian icon design:
-// purple rounded square with white "layers" glyph (extension/icons/icon128.svg).
+// emerald-green rounded square with white "layers" glyph (extension/icons/icon128.svg).
 // Pure Node (zlib only) so it runs in any build environment with no extra deps.
 // Icons are generated at build time (see vite.config.ts) instead of committed
 // as binaries.
@@ -7,7 +7,7 @@ import { deflateSync } from 'node:zlib';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
-const PURPLE = [139, 92, 246, 255]; // #8b5cf6
+const GREEN = [16, 185, 129, 255]; // #10b981
 const WHITE = [255, 255, 255, 255];
 const CLEAR = [0, 0, 0, 0];
 
@@ -113,7 +113,7 @@ export function renderIcon(size, { maskable = false } = {}) {
           const cy = Math.max(radius, Math.min(size - radius, y));
           let color = CLEAR;
           if (maskable || Math.hypot(x - cx, y - cy) <= radius || (x >= radius && x <= size - radius) || (y >= radius && y <= size - radius)) {
-            color = PURPLE;
+            color = GREEN;
             const gx = ((x / size - offset) / glyphScale) * 24;
             const gy = ((y / size - offset) / glyphScale) * 24;
             if (gx >= 0 && gx <= 24 && gy >= 0 && gy <= 24 && glyphAt(gx, gy)) color = WHITE;

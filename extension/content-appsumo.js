@@ -13,7 +13,7 @@
   btn.textContent = '⬇ Import to StackVault';
   btn.style.cssText = [
     'position:fixed', 'bottom:20px', 'right:20px', 'z-index:999999',
-    'background:#8b5cf6', 'color:#fff', 'border:none', 'border-radius:10px',
+    'background:#059669', 'color:#fff', 'border:none', 'border-radius:10px',
     'padding:12px 18px', 'font-size:14px', 'font-weight:600', 'cursor:pointer',
     'box-shadow:0 10px 30px rgba(0,0,0,.35)',
     'font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif',
@@ -23,7 +23,7 @@
   status.id = 'stackvault-appsumo-status';
   status.style.cssText = [
     'position:fixed', 'bottom:72px', 'right:20px', 'z-index:999999',
-    'max-width:340px', 'background:#1a1a2e', 'color:#fff', 'border:1px solid #8b5cf6',
+    'max-width:340px', 'background:#1a1a2e', 'color:#fff', 'border:1px solid #059669',
     'border-radius:10px', 'padding:12px 14px', 'font-size:13px', 'line-height:1.5',
     'display:none', 'box-shadow:0 10px 30px rgba(0,0,0,.35)',
     'font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif',

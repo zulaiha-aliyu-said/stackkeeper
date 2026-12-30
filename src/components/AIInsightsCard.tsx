@@ -20,7 +20,7 @@ export function AIInsightsCard() {
   };
 
   return (
-    <div className="bg-gradient-to-r from-blue-900/40 to-indigo-900/40 border border-blue-500/20 rounded-xl p-6 shadow-lg relative overflow-hidden">
+    <div className="bg-gradient-to-r from-emerald-900/40 to-teal-900/40 border border-emerald-500/20 rounded-xl p-6 shadow-lg relative overflow-hidden">
       {/* Background decoration */}
       <div className="absolute -top-10 -right-10 w-40 h-40 bg-blue-500/10 rounded-full blur-3xl pointer-events-none" />
       
