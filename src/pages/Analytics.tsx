@@ -10,6 +10,8 @@ import { UsageChart } from '@/components/UsageChart';
 import { AchievementsPanel } from '@/components/AchievementsPanel';
 import { UsageHistoryLog } from '@/components/UsageHistoryLog';
 import { useTools } from '@/hooks/useTools';
+import { useTier } from '@/hooks/useTier';
+import { UpgradeGate } from '@/components/UpgradeGate';
 import { Tool } from '@/types/tool';
 import { DollarSign, PieChart, TrendingUp, Globe, BarChart3, Activity, Trophy } from 'lucide-react';
 
@@ -34,6 +36,7 @@ export default function Analytics() {
     addTool,
   } = useTools();
 
+  const { limits } = useTier();
   const categoryBreakdown = getCategoryBreakdown();
   const platformBreakdown = getPlatformBreakdown();
 
@@ -54,6 +57,14 @@ export default function Analytics() {
   const avgToolPrice = tools.length > 0 
     ? Math.round(totalInvestment / tools.length) 
     : 0;
+
+  if (!limits.hasAdvancedAnalytics) {
+    return (
+      <Layout>
+        <UpgradeGate feature="Analytics" requiredPlan="pro" />
+      </Layout>
+    );
+  }
 
   if (tools.length === 0) {
     return (

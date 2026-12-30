@@ -5,6 +5,7 @@ import { PublicProfile } from '@/components/PublicProfile';
 import { useTools } from '@/hooks/useTools';
 import { useSocialSettings } from '@/hooks/useSocialSettings';
 import { useTier } from '@/hooks/useTier';
+import { UpgradeGate } from '@/components/UpgradeGate';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Swords, User, Shield } from 'lucide-react';
@@ -31,21 +32,11 @@ export default function Battles() {
     setToolsDirectly([...tools, ...newTools]);
   };
 
-  // Show locked prompt if not Agency
+  // Stack Battles and public profiles are Agency features.
   if (!isAgency) {
     return (
       <Layout>
-        <div className="p-6">
-          <Card className="max-w-lg mx-auto">
-            <CardHeader className="text-center">
-              <Shield className="h-12 w-12 text-muted-foreground mx-auto mb-4" />
-              <CardTitle>Stack Battles - Agency Only</CardTitle>
-              <CardDescription>
-                Redeem an Agency code in Settings → Billing to unlock Stack Battles.
-              </CardDescription>
-            </CardHeader>
-          </Card>
-        </div>
+        <UpgradeGate feature="Stack Battles" requiredPlan="agency" />
       </Layout>
     );
   }

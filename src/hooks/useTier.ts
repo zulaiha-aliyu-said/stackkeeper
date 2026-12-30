@@ -1,5 +1,14 @@
 import { useState, useEffect, useCallback, useMemo } from 'react';
-import { UserTier, TIER_LIMITS } from '@/types/team';
+import { UserTier } from '@/types/team';
+import {
+  PLAN_LIMITS,
+  TRIAL_PLAN_ID,
+  canAddTools,
+  getPlan,
+  toolLimitMessage,
+  type PlanId,
+  type PlanLimits,
+} from '@/lib/plans';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/contexts/AuthContext';
 import { toast } from 'sonner';
@@ -10,19 +19,8 @@ const TRIAL_STORAGE_KEY = 'stackvault_trial_ends_at';
 const VALID_TIERS = ['starter', 'pro', 'agency'];
 
 /** Pro-level access during the 7-day trial so users can fully explore. */
-const TRIAL_LIMITS = TIER_LIMITS.pro;
-
-const FREE_LIMITS = {
-  maxTools: 5,
-  maxStacks: 1,
-  maxTeamMembers: 0,
-  hasAdvancedAnalytics: false,
-  hasTeamFeatures: false,
-  hasBranding: false,
-  hasPublicProfile: false,
-  hasBattles: false,
-  hasEmailImport: false,
-} as const;
+const TRIAL_LIMITS = PLAN_LIMITS[TRIAL_PLAN_ID];
+const FREE_LIMITS = PLAN_LIMITS.free;
 
 function daysRemaining(endsAt: string | null): number {
   if (!endsAt) return 0;
@@ -168,17 +166,32 @@ export function useTier() {
     return false;
   }, [user, isOnTrial, loadTier]);
 
-  const limits = hasLifetimePlan
-    ? TIER_LIMITS[tier!]
+  const limits: PlanLimits = hasLifetimePlan
+    ? PLAN_LIMITS[tier!]
     : isOnTrial
       ? TRIAL_LIMITS
       : FREE_LIMITS;
 
-  const canAccessFeature = useCallback((feature: keyof typeof TIER_LIMITS['starter']) => {
+  /** Effective plan for display/gating. Trial counts as Pro. */
+  const planId: PlanId = hasLifetimePlan ? tier! : isOnTrial ? TRIAL_PLAN_ID : 'free';
+  const currentPlan = getPlan(planId);
+  const isProOrAbove = limits.hasAdvancedAnalytics;
+
+  const canAddToolCount = useCallback(
+    (currentCount: number, adding = 1) => canAddTools(currentCount, adding, limits),
+    [limits],
+  );
+
+  const getToolLimitMessage = useCallback(
+    () => toolLimitMessage(currentPlan.name, limits),
+    [currentPlan.name, limits],
+  );
+
+  const canAccessFeature = useCallback((feature: keyof PlanLimits) => {
     return limits[feature];
   }, [limits]);
 
-  const isFeatureLocked = useCallback((feature: keyof typeof TIER_LIMITS['starter']) => {
+  const isFeatureLocked = useCallback((feature: keyof PlanLimits) => {
     const value = limits[feature];
     if (typeof value === 'boolean') return !value;
     if (typeof value === 'number') return value === 0;
@@ -206,6 +219,11 @@ export function useTier() {
 
   return {
     tier,
+    planId,
+    currentPlan,
+    isProOrAbove,
+    canAddToolCount,
+    getToolLimitMessage,
     setTier,
     isLoading,
     limits,

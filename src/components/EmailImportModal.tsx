@@ -2,6 +2,9 @@ import { useState } from 'react';
 import { X, Mail, Sparkles, AlertCircle } from 'lucide-react';
 import { Tool, CATEGORIES, PLATFORMS, Category, Platform, getPlatformLabel } from '@/types/tool';
 import { toast } from 'sonner';
+import { Link } from 'react-router-dom';
+import { useTier } from '@/hooks/useTier';
+import { Button } from '@/components/ui/button';
 
 interface ParsedToolData {
   name: string;
@@ -15,15 +18,40 @@ interface ParsedToolData {
 interface EmailImportModalProps {
   isOpen: boolean;
   onClose: () => void;
-  onImport: (data: Omit<Tool, 'id' | 'addedDate' | 'lastUsed' | 'timesUsed'>) => void;
+  /** Returns false when the plan tool limit blocks the import. */
+  onImport: (data: Omit<Tool, 'id' | 'addedDate' | 'lastUsed' | 'timesUsed'>) => boolean | void;
 }
 
 export function EmailImportModal({ isOpen, onClose, onImport }: EmailImportModalProps) {
   const [emailText, setEmailText] = useState('');
   const [parsedData, setParsedData] = useState<ParsedToolData | null>(null);
   const [isEditing, setIsEditing] = useState(false);
+  const { limits } = useTier();
 
   if (!isOpen) return null;
+
+  if (!limits.hasEmailImport) {
+    return (
+      <div className="fixed inset-0 z-50 flex items-center justify-center bg-background/80 backdrop-blur-sm animate-fade-in">
+        <div className="relative w-full max-w-md bg-card border border-border rounded-2xl shadow-2xl p-8 m-4 text-center">
+          <Mail className="h-12 w-12 text-muted-foreground mx-auto mb-4" />
+          <h2 className="text-xl font-bold mb-2">Email Import — Agency plan</h2>
+          <p className="text-sm text-muted-foreground mb-6">
+            Importing tools from confirmation emails is included in the Agency plan.
+            CSV bulk import stays free on every plan.
+          </p>
+          <div className="flex flex-col sm:flex-row gap-3 justify-center">
+            <Button asChild>
+              <Link to="/settings?tab=billing">Redeem an Agency code</Link>
+            </Button>
+            <Button variant="outline" onClick={onClose}>
+              Close
+            </Button>
+          </div>
+        </div>
+      </div>
+    );
+  }
 
   const parseEmail = () => {
     if (!emailText.trim()) {
@@ -154,7 +182,7 @@ export function EmailImportModal({ isOpen, onClose, onImport }: EmailImportModal
       return;
     }
 
-    onImport({
+    const added = onImport({
       name: parsedData.name,
       category: parsedData.category as Category,
       platform: parsedData.platform as Platform,
@@ -163,6 +191,7 @@ export function EmailImportModal({ isOpen, onClose, onImport }: EmailImportModal
       redemptionCode: parsedData.redemptionCode || undefined,
     });
 
+    if (added === false) return; // plan limit — useTools already explained
     toast.success('Tool imported successfully!');
     handleClose();
   };

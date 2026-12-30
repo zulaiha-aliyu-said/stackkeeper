@@ -6,7 +6,8 @@ import { toast } from 'sonner';
 interface AddToolModalProps {
   isOpen: boolean;
   onClose: () => void;
-  onAdd: (tool: Omit<Tool, 'id' | 'addedDate' | 'lastUsed' | 'timesUsed'>) => void;
+  /** Returns false when the plan tool limit blocks the add. */
+  onAdd: (tool: Omit<Tool, 'id' | 'addedDate' | 'lastUsed' | 'timesUsed'>) => boolean | void;
   editTool?: Tool | null;
   onUpdate?: (id: string, updates: Partial<Tool>) => void;
   existingTags?: string[];
@@ -121,7 +122,7 @@ export function AddToolModal({ isOpen, onClose, onAdd, editTool, onUpdate, exist
         });
         toast.success('Tool updated successfully!');
       } else {
-        onAdd({
+        const added = onAdd({
           name: formData.name,
           category: formData.category as Category,
           platform: formData.platform as Platform,
@@ -137,6 +138,10 @@ export function AddToolModal({ isOpen, onClose, onAdd, editTool, onUpdate, exist
           usageGoalPeriod: formData.usageGoal ? formData.usageGoalPeriod : undefined,
           annualValue: formData.annualValue ? parseFloat(formData.annualValue) : undefined,
         });
+        if (added === false) {
+          // Plan limit reached — useTools already explained. Keep the form open.
+          return;
+        }
         toast.success('Tool added to your vault!');
       }
       onClose();

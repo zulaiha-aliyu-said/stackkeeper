@@ -3,6 +3,8 @@ import { TeamManagement } from '@/components/TeamManagement';
 import { BrandSettings } from '@/components/BrandSettings';
 import { StackSelector } from '@/components/StackSelector';
 import { useTier } from '@/hooks/useTier';
+import { PLANS } from '@/lib/plans';
+import { useTools } from '@/hooks/useTools';
 import { useStacks } from '@/hooks/useStacks';
 import { useInterfaceMode } from '@/hooks/useInterfaceMode';
 import { useSocialSettings } from '@/hooks/useSocialSettings';
@@ -39,6 +41,8 @@ import { useSearchParams, Link } from 'react-router-dom';
 export default function Settings() {
   const {
     tier,
+    planId,
+    currentPlan,
     limits,
     isAgency,
     redeemCode,
@@ -58,6 +62,7 @@ export default function Settings() {
   }, [billingTab]);
 
   const { stacks, activeStack, deleteStack, hasMultipleStacks } = useStacks();
+  const { tools } = useTools();
   const { mode, setMode, isSimpleMode } = useInterfaceMode();
   const { 
     settings: socialSettings, 
@@ -73,37 +78,12 @@ export default function Settings() {
     setRedeeming(false);
   };
 
-  const planLabel = hasLifetimePlan
-    ? tier
-    : isOnTrial
-      ? `Pro Trial (${trialDaysLeft}d left)`
-      : isTrialExpired
-        ? 'Free (trial ended)'
-        : 'Free';
+  const planLabel = isOnTrial
+    ? `Pro Trial (${trialDaysLeft}d left)`
+    : isTrialExpired && !hasLifetimePlan
+      ? 'Free (trial ended)'
+      : currentPlan.name;
 
-  const tiers = [
-    {
-      name: 'Starter',
-      value: 'starter' as const,
-      price: '$49',
-      description: 'For casual LTD collectors',
-      features: ['Up to 25 tools', 'Basic dashboard', 'Spending charts', 'Duplicate detection'],
-    },
-    {
-      name: 'Pro',
-      value: 'pro' as const,
-      price: '$99',
-      description: 'For serious collectors',
-      features: ['Unlimited tools', 'ROI Calculator', 'Stack Health Doctor', 'Time Machine', 'Streaks & Achievements'],
-    },
-    {
-      name: 'Agency',
-      value: 'agency' as const,
-      price: '$149',
-      description: 'For agencies & power users',
-      features: ['Everything in Pro', 'Up to 5 stacks', '3 team members', 'Custom branding', 'Stack Battles'],
-    },
-  ];
 
   const handleDeleteStack = (stackId: string) => {
     const stack = stacks.find(s => s.id === stackId);
@@ -395,35 +375,35 @@ export default function Settings() {
                 <CardTitle>Current Plan</CardTitle>
                 <CardDescription>
                   You are currently on the{' '}
-                  <span className="font-semibold capitalize">{planLabel}</span> plan.
+                  <span className="font-semibold">{planLabel}</span> plan.
                   {!hasLifetimePlan && ' Redeem a trial or LTD code to unlock more.'}
                 </CardDescription>
               </CardHeader>
               <CardContent>
-                <div className="grid gap-4 md:grid-cols-3">
-                  {tiers.map((t) => (
+                <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+                  {PLANS.map((t) => (
                     <div
-                      key={t.value}
+                      key={t.id}
                       className={`relative rounded-xl border p-6 transition-all ${
-                        tier === t.value 
-                          ? 'border-primary bg-primary/5' 
-                          : isOnTrial && t.value === 'pro'
+                        planId === t.id
+                          ? 'border-primary bg-primary/5'
+                          : isOnTrial && t.id === 'pro'
                             ? 'border-primary/50 bg-primary/5'
                             : 'border-border hover:border-primary/50'
                       }`}
                     >
-                      {tier === t.value && (
+                      {planId === t.id && !isOnTrial && (
                         <Badge className="absolute -top-2 right-4">Current</Badge>
                       )}
-                      {isOnTrial && !tier && t.value === 'pro' && (
+                      {isOnTrial && !tier && t.id === 'pro' && (
                         <Badge className="absolute -top-2 right-4" variant="secondary">
                           Trial
                         </Badge>
                       )}
                       <div className="mb-4">
                         <h3 className="font-semibold text-lg">{t.name}</h3>
-                        <p className="text-2xl font-bold">{t.price}</p>
-                        <p className="text-xs text-muted-foreground">one-time</p>
+                        <p className="text-2xl font-bold">{t.priceLabel}</p>
+                        <p className="text-xs text-muted-foreground">{t.billingLabel}</p>
                       </div>
                       <p className="text-sm text-muted-foreground mb-4">{t.description}</p>
                       <ul className="space-y-2">
@@ -483,14 +463,14 @@ export default function Settings() {
               <CardContent>
                 <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
                   <div className="p-4 rounded-lg bg-secondary/50">
-                    <p className="text-sm text-muted-foreground">Max Tools</p>
+                    <p className="text-sm text-muted-foreground">Tools used</p>
                     <p className="text-2xl font-bold">
-                      {limits.maxTools === Infinity ? '∞' : limits.maxTools}
+                      {tools.length} / {limits.maxTools === Infinity ? '∞' : limits.maxTools}
                     </p>
                   </div>
                   <div className="p-4 rounded-lg bg-secondary/50">
-                    <p className="text-sm text-muted-foreground">Max Stacks</p>
-                    <p className="text-2xl font-bold">{limits.maxStacks}</p>
+                    <p className="text-sm text-muted-foreground">Stacks used</p>
+                    <p className="text-2xl font-bold">{stacks.length} / {limits.maxStacks}</p>
                   </div>
                   <div className="p-4 rounded-lg bg-secondary/50">
                     <p className="text-sm text-muted-foreground">Team Members</p>

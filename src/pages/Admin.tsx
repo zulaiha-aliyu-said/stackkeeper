@@ -62,6 +62,7 @@ import {
   Legend,
 } from 'recharts';
 import type { UserTier } from '@/types/team';
+import { PAID_PLANS } from '@/lib/plans';
 
 type CodeTier = UserTier | 'trial';
 
@@ -1072,9 +1073,11 @@ export default function Admin() {
                       </SelectTrigger>
                       <SelectContent>
                         <SelectItem value="trial">7-Day Trial (free)</SelectItem>
-                        <SelectItem value="starter">Starter ($49)</SelectItem>
-                        <SelectItem value="pro">Pro ($99)</SelectItem>
-                        <SelectItem value="agency">Agency ($149)</SelectItem>
+                        {PAID_PLANS.map((plan) => (
+                          <SelectItem key={plan.id} value={plan.id}>
+                            {plan.name} ({plan.priceLabel})
+                          </SelectItem>
+                        ))}
                       </SelectContent>
                     </Select>
                   </div>

@@ -43,6 +43,7 @@ import { Badge } from '@/components/ui/badge';
 import { ThemeToggle } from '@/components/ThemeToggle';
 import { Input } from '@/components/ui/input';
 import { generateDemoTools, DEMO_TOOLS_COUNT } from '@/lib/demoData';
+import { PLAN_BY_ID } from '@/lib/plans';
 
 export default function Landing() {
   const navigate = useNavigate();
@@ -317,15 +318,15 @@ export default function Landing() {
           <div className="flex flex-wrap items-center justify-center gap-6 text-muted-foreground text-sm">
             <div className="flex items-center gap-2">
               <CheckCircle2 className="h-5 w-5 text-success" />
-              100% Free
+              {`Free plan — ${PLAN_BY_ID.free.limits.maxTools} tools`}
             </div>
             <div className="flex items-center gap-2">
               <CheckCircle2 className="h-5 w-5 text-success" />
-              No Account Required
+              No credit card
             </div>
             <div className="flex items-center gap-2">
               <CheckCircle2 className="h-5 w-5 text-success" />
-              Data Stays on Device
+              Export your data anytime
             </div>
             <div className="flex items-center gap-2">
               <CheckCircle2 className="h-5 w-5 text-success" />
