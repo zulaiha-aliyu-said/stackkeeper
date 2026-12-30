@@ -25,6 +25,7 @@ import Privacy from "./pages/Privacy";
 import Terms from "./pages/Terms";
 import AuthPage from "./pages/Auth";
 import ResetPassword from "./pages/ResetPassword";
+import InstallAppBanner from "./components/InstallAppBanner";
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -98,6 +99,7 @@ const App = () => (
 
             <Route path="*" element={<NotFound />} />
           </Routes>
+          <InstallAppBanner />
         </AuthProvider>
       </BrowserRouter>
     </TooltipProvider>
