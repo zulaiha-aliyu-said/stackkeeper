@@ -227,7 +227,7 @@ export default function Profile() {
           </Card>
           <Card>
             <CardContent className="pt-6 text-center">
-              <Sparkles className="h-8 w-8 mx-auto mb-2 text-purple-500" />
+              <Sparkles className="h-8 w-8 mx-auto mb-2 text-emerald-500" />
               <div className="text-3xl font-bold">{usedTools.length}</div>
               <div className="text-sm text-muted-foreground">Active</div>
             </CardContent>

@@ -172,7 +172,7 @@ export function AIChatAssistant() {
       {isOpen && (
         <div className="fixed bottom-6 right-6 w-80 sm:w-96 rounded-2xl shadow-2xl bg-background border border-border overflow-hidden z-50 flex flex-col h-[500px] max-h-[80vh]">
           {/* Header */}
-          <div className="bg-gradient-to-r from-blue-900 to-indigo-900 p-4 flex justify-between items-center text-white">
+          <div className="bg-gradient-to-r from-emerald-900 to-teal-900 p-4 flex justify-between items-center text-white">
             <div className="flex items-center gap-2">
               <Bot className="w-5 h-5 text-blue-300" />
               <span className="font-semibold">AI Advisor</span>
