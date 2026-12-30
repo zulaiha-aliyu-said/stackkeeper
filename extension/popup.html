@@ -1,0 +1,209 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>StackVault Guardian</title>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    
+    body {
+      width: 340px;
+      min-height: 420px;
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      background: linear-gradient(180deg, #0f0f1a 0%, #1a1a2e 100%);
+      color: #fff;
+    }
+    
+    .header {
+      padding: 16px;
+      border-bottom: 1px solid rgba(255,255,255,0.1);
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+    
+    .logo {
+      width: 36px; height: 36px;
+      background: linear-gradient(135deg, #8b5cf6, #6366f1);
+      border-radius: 8px;
+      display: flex; align-items: center; justify-content: center;
+    }
+    
+    .title { font-size: 16px; font-weight: 600; }
+    .subtitle { font-size: 11px; color: #888; }
+    
+    .status {
+      margin-left: auto;
+      display: flex; align-items: center; gap: 6px;
+      font-size: 12px;
+    }
+    .status-dot {
+      width: 8px; height: 8px; border-radius: 50%;
+    }
+    .status-dot.connected { background: #22c55e; }
+    .status-dot.disconnected { background: #ef4444; }
+    
+    .content { padding: 16px; }
+    .section { margin-bottom: 20px; }
+    .section-title {
+      font-size: 11px; text-transform: uppercase; letter-spacing: 0.5px;
+      color: #888; margin-bottom: 12px;
+    }
+    
+    .stat-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+    .stat-card {
+      background: rgba(255,255,255,0.05);
+      border: 1px solid rgba(255,255,255,0.1);
+      border-radius: 8px; padding: 12px;
+    }
+    .stat-value { font-size: 24px; font-weight: 600; color: #8b5cf6; }
+    .stat-label { font-size: 11px; color: #888; margin-top: 4px; }
+    
+    .tool-list { max-height: 160px; overflow-y: auto; }
+    .tool-item {
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 8px 12px; background: rgba(255,255,255,0.05);
+      border-radius: 6px; margin-bottom: 6px; font-size: 13px;
+    }
+    .tool-item .tracking-badge {
+      font-size: 10px; background: #22c55e20; color: #22c55e;
+      padding: 2px 6px; border-radius: 4px;
+    }
+    .tool-domain { font-size: 11px; color: #888; }
+    
+    .empty-state { text-align: center; padding: 24px; color: #666; font-size: 13px; }
+    
+    /* Connect form */
+    .connect-section { padding: 16px; }
+    .connect-section h3 { font-size: 14px; margin-bottom: 8px; }
+    .connect-section p { font-size: 12px; color: #888; margin-bottom: 12px; line-height: 1.5; }
+    
+    .token-input {
+      width: 100%; background: rgba(255,255,255,0.1);
+      border: 1px solid rgba(255,255,255,0.2);
+      border-radius: 6px; padding: 10px 12px;
+      color: #fff; font-size: 12px; font-family: monospace;
+      resize: vertical; min-height: 60px;
+    }
+    .token-input::placeholder { color: #555; }
+    
+    .btn {
+      width: 100%; padding: 10px; border: none; border-radius: 6px;
+      font-size: 13px; font-weight: 500; cursor: pointer; margin-top: 8px;
+    }
+    .btn-primary { background: #8b5cf6; color: white; }
+    .btn-primary:hover { background: #7c3aed; }
+    .btn-danger { background: #ef444420; color: #ef4444; border: 1px solid #ef444440; }
+    .btn-danger:hover { background: #ef444430; }
+    .btn-secondary { background: rgba(255,255,255,0.1); color: #fff; }
+    
+    .footer {
+      padding: 12px 16px;
+      border-top: 1px solid rgba(255,255,255,0.1);
+      text-align: center;
+    }
+    .footer a { color: #8b5cf6; text-decoration: none; font-size: 12px; }
+    
+    .error-msg { color: #ef4444; font-size: 12px; margin-top: 8px; }
+    .success-msg { color: #22c55e; font-size: 12px; margin-top: 8px; }
+    
+    .active-tracking {
+      background: rgba(34, 197, 94, 0.1);
+      border: 1px solid rgba(34, 197, 94, 0.3);
+      border-radius: 8px; padding: 12px; margin-bottom: 16px;
+      display: flex; align-items: center; gap: 8px;
+    }
+    .active-tracking .pulse {
+      width: 10px; height: 10px; border-radius: 50%; background: #22c55e;
+      animation: pulse 2s infinite;
+    }
+    @keyframes pulse { 0%,100% { opacity:1; } 50% { opacity:0.4; } }
+    .active-tracking span { font-size: 13px; }
+  </style>
+</head>
+<body>
+  <div class="header">
+    <div class="logo">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2">
+        <path d="M12 2L2 7l10 5 10-5-10-5z"/>
+        <path d="M2 17l10 5 10-5"/>
+        <path d="M2 12l10 5 10-5"/>
+      </svg>
+    </div>
+    <div>
+      <div class="title">StackVault Guardian</div>
+      <div class="subtitle">Auto usage tracker</div>
+    </div>
+    <div class="status">
+      <div class="status-dot" id="statusDot"></div>
+      <span id="statusText">...</span>
+    </div>
+  </div>
+  
+  <!-- Connected View -->
+  <div id="connectedView" style="display:none;">
+    <div class="content">
+      <div id="activeTracking" class="active-tracking" style="display:none;">
+        <div class="pulse"></div>
+        <span>Tracking: <strong id="activeToolName"></strong></span>
+      </div>
+      
+      <div class="section">
+        <div class="section-title">Dashboard</div>
+        <div class="stat-grid">
+          <div class="stat-card">
+            <div class="stat-value" id="toolCount">0</div>
+            <div class="stat-label">Tools Tracked</div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-value" id="pendingSync">0</div>
+            <div class="stat-label">Pending Sync</div>
+          </div>
+        </div>
+      </div>
+      
+      <div class="section">
+        <div class="section-title">Your Tools</div>
+        <div class="tool-list" id="toolList">
+          <div class="empty-state">Loading tools...</div>
+        </div>
+      </div>
+      
+      <div class="section">
+        <div class="section-title">AppSumo Import</div>
+        <p style="font-size:12px;color:#aaa;line-height:1.5;">
+          Open your AppSumo account → Products page, then click
+          <strong style="color:#fff;">“Import to StackVault”</strong> on that page.
+          Nothing is imported until you click it.
+        </p>
+        <div id="lastImport" style="font-size:12px;color:#22c55e;margin-top:8px;"></div>
+        <button class="btn btn-primary" id="openAppSumoBtn">Open AppSumo Products</button>
+      </div>
+
+      <button class="btn btn-secondary" id="trackingBtn">Enable usage tracking</button>
+      <button class="btn btn-secondary" id="refreshBtn">↻ Refresh Tools</button>
+      <button class="btn btn-danger" id="disconnectBtn" style="margin-top:8px;">Disconnect</button>
+    </div>
+  </div>
+  
+  <!-- Disconnected View -->
+  <div id="disconnectedView" style="display:none;">
+    <div class="connect-section">
+      <h3>Connect to StackVault</h3>
+      <p>
+        Go to your StackVault app → Extension page → click <strong>"Generate Connection Token"</strong>, then paste it below.
+      </p>
+      <textarea class="token-input" id="tokenInput" placeholder="Paste your connection token here..."></textarea>
+      <button class="btn btn-primary" id="connectBtn">Connect</button>
+      <div id="connectMsg"></div>
+    </div>
+  </div>
+  
+  <div class="footer">
+    <a href="#" id="openDashboard">Open StackVault Dashboard →</a>
+  </div>
+  
+  <script src="popup.js"></script>
+</body>
+</html>
