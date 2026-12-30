@@ -4,10 +4,21 @@ import { EmptyState } from '@/components/EmptyState';
 import { TimeMachine } from '@/components/TimeMachine';
 import { WhatIfCalculator } from '@/components/WhatIfCalculator';
 import { useTools } from '@/hooks/useTools';
+import { useTier } from '@/hooks/useTier';
+import { UpgradeGate } from '@/components/UpgradeGate';
 import { Sparkles } from 'lucide-react';
 
 export default function Insights() {
   const { tools } = useTools();
+  const { limits } = useTier();
+
+  if (!limits.hasAdvancedAnalytics) {
+    return (
+      <Layout>
+        <UpgradeGate feature="Insights" requiredPlan="pro" />
+      </Layout>
+    );
+  }
 
   if (tools.length === 0) {
     return (

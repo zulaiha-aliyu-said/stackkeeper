@@ -25,14 +25,22 @@ import { generateExtensionZip } from '@/lib/extensionFiles';
 import { saveAs } from 'file-saver';
 import { toast } from 'sonner';
 import { useAuth } from '@/contexts/AuthContext';
+import { useTier } from '@/hooks/useTier';
+import { Link } from 'react-router-dom';
 import { supabase } from '@/integrations/supabase/client';
 
 const Extension: React.FC = () => {
   const [isDownloading, setIsDownloading] = useState(false);
   const [connectionToken, setConnectionToken] = useState<string | null>(null);
   const { session } = useAuth();
+  const { limits } = useTier();
+  const canConnectExtension = limits.hasExtensionAlerts;
 
   const generateConnectionToken = async () => {
+    if (!canConnectExtension) {
+      toast.error('Extension connection is a Pro feature. Redeem a Pro or Agency code in Settings → Billing.');
+      return;
+    }
     if (!session) {
       toast.error('Please log in first to connect the extension.');
       return;
@@ -337,7 +345,17 @@ const Extension: React.FC = () => {
             </CardDescription>
           </CardHeader>
           <CardContent className="space-y-4">
-            {!connectionToken ? (
+            {!canConnectExtension ? (
+              <div className="space-y-3">
+                <p className="text-sm text-muted-foreground">
+                  Downloading the extension is free. Connecting it to your account for
+                  automatic usage syncing and alerts is included in the Pro and Agency plans.
+                </p>
+                <Button asChild className="gap-2">
+                  <Link to="/settings?tab=billing">Redeem a Pro code</Link>
+                </Button>
+              </div>
+            ) : !connectionToken ? (
               <Button onClick={generateConnectionToken} className="gap-2" disabled={!session}>
                 <Key className="h-4 w-4" />
                 Generate Connection Token
@@ -367,7 +385,7 @@ const Extension: React.FC = () => {
                 </p>
               </div>
             )}
-            {!session && (
+            {!session && canConnectExtension && (
               <p className="text-xs text-destructive">Please log in to generate a connection token.</p>
             )}
           </CardContent>

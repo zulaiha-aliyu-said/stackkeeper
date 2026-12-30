@@ -1,16 +1,21 @@
- import { useMemo, useCallback } from 'react';
+ import { useMemo, useCallback, useRef } from 'react';
  import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
  import { Tool, SortOption, Category, UsageEntry, getPlatformLabel } from '@/types/tool';
  import { calculateROI } from '@/lib/roi';
  import { toolBelongsToStack } from '@/lib/stacks';
  import { useAuth } from '@/contexts/AuthContext';
  import { useStacks } from '@/hooks/useStacks';
+import { useTier } from '@/hooks/useTier';
  import { toast } from 'sonner';
  import { supabase } from '@/integrations/supabase/client';
  import type { Database } from '@/integrations/supabase/database.types';
 
 export function useTools() {
    const { user, session, isReady } = useAuth();
+  const { limits, canAddToolCount, getToolLimitMessage } = useTier();
+  // Tools submitted but not yet reflected in the query cache (bulk import
+  // fires many adds in a loop; each must count against the plan limit).
+  const pendingAddsRef = useRef(0);
   const { activeStackId, stacks } = useStacks();
   const queryClient = useQueryClient();
 
@@ -76,10 +81,12 @@ export function useTools() {
        return transformToolFromDb(data);
     },
     onSuccess: () => {
+      pendingAddsRef.current = Math.max(0, pendingAddsRef.current - 1);
       queryClient.invalidateQueries({ queryKey: ['tools'] });
       toast.success('Tool added successfully');
     },
     onError: () => {
+      pendingAddsRef.current = Math.max(0, pendingAddsRef.current - 1);
       toast.error('Failed to add tool');
     }
   });
@@ -146,12 +153,26 @@ export function useTools() {
     }
   });
 
-  const addTool = (tool: Omit<Tool, 'id' | 'addedDate' | 'lastUsed' | 'timesUsed'>) => {
+  /**
+   * Adds a tool if the plan allows it. Returns false (and explains) when the
+   * plan's tool limit is reached. Existing tools are never deleted or hidden
+   * for being over a limit — e.g. after a trial ends, adding is blocked but
+   * everything already in the vault stays usable.
+   */
+  const addTool = (tool: Omit<Tool, 'id' | 'addedDate' | 'lastUsed' | 'timesUsed'>): boolean => {
+    const currentCount = allTools.length + pendingAddsRef.current;
+    if (!canAddToolCount(currentCount, 1)) {
+      toast.error('Tool limit reached', { description: getToolLimitMessage() });
+      return false;
+    }
+    pendingAddsRef.current += 1;
     addToolMutation.mutate(tool);
-    // Return a temp object or handle async - the UI might expect an immediate return
-    // converting to async/void signature usually requires UI updates
-    return {} as Tool;
+    return true;
   };
+
+  const toolLimit = limits.maxTools;
+  const remainingToolSlots =
+    toolLimit === Infinity ? Infinity : Math.max(0, toolLimit - allTools.length);
 
   const updateTool = (id: string, updates: Partial<Tool>) => {
     updateToolMutation.mutate({ id, updates });
@@ -432,6 +453,8 @@ export function useTools() {
     activeStackId,
     isLoading,
     addTool,
+    toolLimit,
+    remainingToolSlots,
     updateTool,
     deleteTool,
     markAsUsed,

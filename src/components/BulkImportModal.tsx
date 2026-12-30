@@ -17,7 +17,8 @@ interface ParsedTool {
 interface BulkImportModalProps {
   isOpen: boolean;
   onClose: () => void;
-  onImport: (tool: any) => void;
+  /** Returns false when the plan tool limit blocks an import row. */
+  onImport: (tool: any) => boolean | void;
 }
 
 const VALID_CATEGORIES = CATEGORIES.map(c => c.toLowerCase());
@@ -175,9 +176,10 @@ export function BulkImportModal({ isOpen, onClose, onImport }: BulkImportModalPr
     }
     setImporting(true);
     let count = 0;
+    let blocked = 0;
     for (const tool of validTools) {
       try {
-        onImport({
+        const added = onImport({
           name: tool.name,
           category: tool.category,
           platform: tool.platform,
@@ -185,13 +187,25 @@ export function BulkImportModal({ isOpen, onClose, onImport }: BulkImportModalPr
           purchaseDate: tool.purchaseDate,
           notes: tool.notes,
         });
-        count++;
+        if (added === false) {
+          blocked++;
+        } else {
+          count++;
+        }
       } catch {
         // skip failed
       }
     }
     setImporting(false);
-    toast.success(`Imported ${count} tool${count !== 1 ? 's' : ''} successfully!`);
+    if (count > 0) {
+      toast.success(`Imported ${count} tool${count !== 1 ? 's' : ''} successfully!`);
+    }
+    if (blocked > 0) {
+      toast.error(
+        `${blocked} tool${blocked !== 1 ? 's were' : ' was'} not imported: plan tool limit reached. ` +
+          'Redeem a higher-tier code in Settings → Billing to import the rest.',
+      );
+    }
     handleReset();
     onClose();
   };

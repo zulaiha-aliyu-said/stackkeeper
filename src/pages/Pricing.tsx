@@ -7,39 +7,15 @@ import { ThemeToggle } from '@/components/ThemeToggle';
 import { useAuth } from '@/contexts/AuthContext';
 import { Layout } from '@/components/Layout';
 import { useState } from 'react';
+import { PLANS, type Plan } from '@/lib/plans';
+import { useTier } from '@/hooks/useTier';
 
-const tiers = [
-  {
-    name: 'Starter',
-    price: '$49',
-    description: 'For casual LTD collectors',
-    features: ['Up to 25 tools', 'Basic dashboard', 'Spending charts', 'Duplicate detection'],
-    buttonText: 'Get Started',
-    link: '/auth?plan=starter',
-  },
-  {
-    name: 'Pro',
-    price: '$99',
-    description: 'For serious collectors',
-    features: ['Unlimited tools', 'ROI Calculator', 'Stack Health Doctor', 'Time Machine', 'Streaks & Achievements'],
-    buttonText: 'Go Pro',
-    popular: true,
-    link: '/auth?plan=pro',
-  },
-  {
-    name: 'Agency',
-    price: '$149',
-    description: 'For agencies & power users',
-    features: ['Everything in Pro', 'Up to 5 stacks', '3 team members', 'Custom branding', 'Stack Battles', 'Email Import'],
-    buttonText: 'Buy Agency',
-    link: '/auth?plan=agency',
-  },
-];
+
 
 const faqs = [
   {
     question: "Is it really a one-time payment?",
-    answer: "Yes! We believe in the LTD model. You pay once and get access to the features in your plan forever. No hidden fees or recurring subscriptions."
+    answer: "Paid plans are one-time: you pay once and get access to the features in your plan forever. No hidden fees or recurring subscriptions. The Free plan is $0 forever for up to 5 tools."
   },
   {
     question: "Can I upgrade later?",
@@ -47,7 +23,7 @@ const faqs = [
   },
   {
     question: "What happens if I exceed my tool limit?",
-    answer: "If you're on the Starter plan and reach 25 tools, you'll need to redeem a Pro code to add more. All your existing data will remain safe."
+    answer: "Free includes 5 tools and Starter includes 25. At your limit, redeem a higher-tier code to add more. All your existing tools and data remain safe — nothing is deleted."
   },
   {
     question: "Is there a free trial?",
@@ -57,6 +33,25 @@ const faqs = [
 
 function PricingContent() {
   const [openFaq, setOpenFaq] = useState<number | null>(null);
+  const { user } = useAuth();
+  const { planId, isOnTrial, hasLifetimePlan } = useTier();
+
+  const isCurrent = (plan: Plan) => !!user && planId === plan.id;
+  const ctaFor = (plan: Plan): { label: string; link: string; disabled?: boolean } => {
+    if (user) {
+      if (isCurrent(plan)) {
+        return {
+          label: isOnTrial && plan.id === 'pro' ? 'Current plan (trial)' : 'Current plan',
+          link: '/dashboard',
+          disabled: true,
+        };
+      }
+      if (plan.id === 'free') return { label: 'Go to dashboard', link: '/dashboard' };
+      return { label: `Redeem a ${plan.name} code`, link: '/settings?tab=billing' };
+    }
+    if (plan.id === 'free') return { label: plan.buttonText, link: '/auth' };
+    return { label: plan.buttonText, link: `/auth?plan=${plan.id}` };
+  };
 
   return (
     <div className="space-y-20">
@@ -68,29 +63,37 @@ function PricingContent() {
           Simple, <span className="text-gradient">Lifetime</span> Pricing
         </h1>
         <p className="text-muted-foreground text-lg max-w-2xl mx-auto">
-          No subscriptions. Pay once, use forever. Choose the plan that fits your LTD collection.
+          Start free with 5 tools. Paid plans are one-time — pay once, use forever.
+          {user && !hasLifetimePlan && !isOnTrial ? ' You are on the Free plan.' : ''}
         </p>
       </div>
 
-      <div className="grid md:grid-cols-3 gap-8 max-w-6xl mx-auto">
-        {tiers.map((tier) => (
-          <Card key={tier.name} className={`relative flex flex-col ${tier.popular ? 'border-primary shadow-lg shadow-primary/10' : ''}`}>
-            {tier.popular && (
+      <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-8 max-w-7xl mx-auto">
+        {PLANS.map((plan) => {
+          const cta = ctaFor(plan);
+          return (
+          <Card key={plan.id} className={`relative flex flex-col ${plan.popular ? 'border-primary shadow-lg shadow-primary/10' : ''} ${isCurrent(plan) ? 'ring-2 ring-primary' : ''}`}>
+            {plan.popular && !isCurrent(plan) && (
               <div className="absolute -top-4 left-1/2 -translate-x-1/2">
                 <Badge className="bg-primary text-primary-foreground px-4 py-1">Most Popular</Badge>
               </div>
             )}
+            {isCurrent(plan) && (
+              <div className="absolute -top-4 left-1/2 -translate-x-1/2">
+                <Badge className="px-4 py-1">{isOnTrial && plan.id === 'pro' ? 'Trial' : 'Current plan'}</Badge>
+              </div>
+            )}
             <CardHeader>
-              <CardTitle className="text-2xl">{tier.name}</CardTitle>
-              <CardDescription>{tier.description}</CardDescription>
+              <CardTitle className="text-2xl">{plan.name}</CardTitle>
+              <CardDescription>{plan.description}</CardDescription>
             </CardHeader>
             <CardContent className="flex-grow">
               <div className="mb-6">
-                <span className="text-4xl font-bold">{tier.price}</span>
-                <span className="text-muted-foreground ml-2 text-sm font-normal">one-time</span>
+                <span className="text-4xl font-bold">{plan.priceLabel}</span>
+                <span className="text-muted-foreground ml-2 text-sm font-normal">{plan.billingLabel}</span>
               </div>
               <ul className="space-y-4">
-                {tier.features.map((feature) => (
+                {plan.features.map((feature) => (
                   <li key={feature} className="flex items-start gap-3 text-sm">
                     <div className="mt-1 bg-primary/10 rounded-full p-0.5">
                       <Check className="h-3 w-3 text-primary" />
@@ -101,15 +104,22 @@ function PricingContent() {
               </ul>
             </CardContent>
             <div className="p-6 pt-0 mt-auto">
-              <Link to={tier.link}>
-                <Button className="w-full gap-2" variant={tier.popular ? 'default' : 'outline'}>
-                  {tier.name === 'Agency' && <Crown className="h-4 w-4" />}
-                  {tier.buttonText}
+              {cta.disabled ? (
+                <Button className="w-full gap-2" variant="secondary" disabled>
+                  {cta.label}
                 </Button>
-              </Link>
+              ) : (
+                <Link to={cta.link}>
+                  <Button className="w-full gap-2" variant={plan.popular ? 'default' : 'outline'}>
+                    {plan.id === 'agency' && <Crown className="h-4 w-4" />}
+                    {cta.label}
+                  </Button>
+                </Link>
+              )}
             </div>
           </Card>
-        ))}
+          );
+        })}
       </div>
 
       <div className="max-w-3xl mx-auto text-center">
